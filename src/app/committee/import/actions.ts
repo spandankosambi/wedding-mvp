@@ -14,13 +14,18 @@ import { buildQuestions, type EventRef, type Mapping, type Proposal } from "@/li
 import { buildRows, type BuildStats, type ImportRow } from "@/lib/import/normalize";
 import { commitImport, findExistingFamilies, type CommitResult } from "@/lib/import/commit";
 import { matchExisting, type ExistingFamily } from "@/lib/import/match";
-import { aiExtractHouseholds, extractTextFromFile, householdsToRows, parseGuestText, type ScanHousehold } from "@/lib/import/scan";
+import { aiExtractHouseholds, extractTextFromFile, householdsToRows, parseGuestText, MAX_REMARKS, MAX_SCAN_PHOTOS, type ScanHousehold } from "@/lib/import/scan";
+import { stripPhotoMetadata } from "@/lib/core/photo-meta";
+import { rateLimit } from "@/lib/auth/ratelimit";
 import { guestListScope } from "@/lib/auth/authz";
 import { eventForSide } from "@/lib/site/sides";
 import type { FamilySide } from "@/lib/site/looks";
 
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024;
 const MAX_SCAN_BYTES = 6 * 1024 * 1024;
+const MAX_PHOTOS_BYTES = 7 * 1024 * 1024; // under the 8 MB request limit
+const PHOTOS_PER_DAY = 40;
+const PHOTOS_OFF = "Reading photos isn't switched on yet. Paste the names as text, or upload a Word, PDF or text file.";
 const MAX_PASTED_CHARS = 50_000;
 
 /** Flag rows that look like households already on the list. Returns how many. */
@@ -199,19 +204,34 @@ export async function extractDocumentAction(formData: FormData): Promise<
   const file = formData.get("file");
   const hasFile = file instanceof File && file.size > 0;
   const pasted = String(formData.get("text") ?? "").trim().slice(0, MAX_PASTED_CHARS);
-  if (!hasFile && !pasted) return { ok: false, error: "Add a photo, a document, or some text first." };
+  const remarks = String(formData.get("remarks") ?? "").trim().slice(0, MAX_REMARKS);
+  const photos = formData.getAll("photo").filter((p): p is File => p instanceof File && p.size > 0);
+  if (!hasFile && !pasted && !photos.length) return { ok: false, error: "Add a photo, a document, or some text first." };
   if (hasFile && file.size > MAX_SCAN_BYTES) return { ok: false, error: "That file is over 6 MB. A phone screenshot or a smaller export works." };
+  if (photos.length > MAX_SCAN_PHOTOS) return { ok: false, error: `Up to ${MAX_SCAN_PHOTOS} photos at a time. Add the rest in a second go.` };
+  if (photos.reduce((n, p) => n + p.size, 0) > MAX_PHOTOS_BYTES) return { ok: false, error: "Those photos are too large together. Try fewer at a time." };
 
   const evs = await weddingEvents(sc.weddingId, sc.side);
   let text = pasted;
   const images: string[] = [];
+  if (photos.length) {
+    if (!aiConfigured()) return { ok: false, error: PHOTOS_OFF };
+    for (const [i, p] of photos.entries()) {
+      // only real photos go on, with location and other hidden details removed
+      const clean = stripPhotoMetadata(new Uint8Array(await p.arrayBuffer()));
+      if (!clean) return { ok: false, error: `Photo ${i + 1} isn't a JPG, PNG or WebP picture. Take it again with the camera, or choose another.` };
+      images.push(`data:image/${clean.kind};base64,${Buffer.from(clean.bytes).toString("base64")}`);
+    }
+  }
   if (hasFile) {
     const bytes = new Uint8Array(await file.arrayBuffer());
     try {
       const ex = await extractTextFromFile(bytes, file.name);
       if (ex.kind === "image") {
-        if (!aiConfigured()) return { ok: false, error: "Reading a photo needs the AI key (AI_API_KEY). Paste the names as text, or upload a Word, PDF or text file." };
-        images.push(`data:${ex.mime};base64,${Buffer.from(bytes).toString("base64")}`);
+        if (!aiConfigured()) return { ok: false, error: PHOTOS_OFF };
+        const clean = stripPhotoMetadata(bytes);
+        if (!clean) return { ok: false, error: "That photo couldn't be read. Take it again with the camera, or choose another." };
+        images.push(`data:image/${clean.kind};base64,${Buffer.from(clean.bytes).toString("base64")}`);
       } else {
         text = [ex.text, pasted].filter(Boolean).join("\n");
       }
@@ -225,14 +245,21 @@ export async function extractDocumentAction(formData: FormData): Promise<
   let engine: ScanEngine = "heuristic";
   let textPreview: string | null = null;
   if (images.length) {
-    const ai = await aiExtractHouseholds({ images }, evs);
-    if (!ai) return { ok: false, error: "The AI couldn't read that photo. Try a straighter, better-lit shot — or paste the names as text." };
+    if (images.length > MAX_SCAN_PHOTOS) return { ok: false, error: `Up to ${MAX_SCAN_PHOTOS} photos at a time. Add the rest in a second go.` };
+    // each page costs a little; a day's allowance per wedding keeps the bill small
+    for (let i = 0; i < images.length; i++) {
+      if (!(await rateLimit(`scan-photo:${sc.weddingId}`, { max: PHOTOS_PER_DAY, windowMs: 86_400_000 }))) {
+        return { ok: false, error: `That's the limit of ${PHOTOS_PER_DAY} photos a day for this wedding. Paste the rest as text, or try again tomorrow.` };
+      }
+    }
+    const ai = await aiExtractHouseholds({ images, remarks, text: pasted || undefined }, evs);
+    if (!ai) return { ok: false, error: images.length > 1 ? "We couldn't read those photos just now. Try again in a minute, or retake them straight-on in good light." : "We couldn't read that photo just now. Try again in a minute, or retake it straight-on in good light." };
     households = ai.households; notes = ai.notes; engine = "vision";
   } else {
     textPreview = text.slice(0, 4000);
     households = parseGuestText(text);
     if (aiConfigured()) {
-      const ai = await aiExtractHouseholds({ text }, evs);
+      const ai = await aiExtractHouseholds({ text, remarks }, evs);
       if (ai && ai.households.length) { households = ai.households; notes = ai.notes; engine = "ai"; }
     }
   }

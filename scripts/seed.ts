@@ -18,14 +18,14 @@ const DEFAULT_STAFF_EMAILS = [
 const OVERRIDE_EMAILS = process.env.SEED_STAFF_EMAILS?.split(",").map((e) => e.trim()) ?? [];
 const STAFF_EMAILS = DEFAULT_STAFF_EMAILS.map((fallback, i) => OVERRIDE_EMAILS[i] || fallback);
 
-const WEDDING_DATE = new Date("2026-11-20T10:00:00+05:30");
+const WEDDING_DATE = new Date("2030-11-20T10:00:00+05:30");
 
 const EVENTS = [
-  { name: "Haldi", startsAt: "2026-11-18T10:00:00+05:30", venueName: "Sharma Residence", address: "12 Rose Villa, Juhu, Mumbai", dressCode: "Yellows", sortOrder: 0 },
-  { name: "Mehendi", startsAt: "2026-11-18T16:00:00+05:30", venueName: "Sharma Residence", address: "12 Rose Villa, Juhu, Mumbai", dressCode: "Greens & florals", sortOrder: 1 },
-  { name: "Sangeet", startsAt: "2026-11-19T19:00:00+05:30", venueName: "The Regal Ballroom, Taj Lands End", address: "Bandstand, Bandra West, Mumbai", dressCode: "Cocktail / Indo-western", sortOrder: 2 },
-  { name: "Pheras", startsAt: "2026-11-20T10:00:00+05:30", venueName: "ISKCON Temple Lawns", address: "Hare Krishna Land, Juhu, Mumbai", dressCode: "Traditional", sortOrder: 3 },
-  { name: "Reception", startsAt: "2026-11-20T19:30:00+05:30", venueName: "Grand Hyatt Ballroom", address: "Santacruz East, Mumbai", dressCode: "Formal", sortOrder: 4 },
+  { name: "Haldi", startsAt: "2030-11-18T10:00:00+05:30", venueName: "Sharma Residence", address: "12 Rose Villa, Juhu, Mumbai", dressCode: "Yellows", sortOrder: 0 },
+  { name: "Mehendi", startsAt: "2030-11-18T16:00:00+05:30", venueName: "Sharma Residence", address: "12 Rose Villa, Juhu, Mumbai", dressCode: "Greens & florals", sortOrder: 1 },
+  { name: "Sangeet", startsAt: "2030-11-19T19:00:00+05:30", venueName: "The Regal Ballroom, Taj Lands End", address: "Bandstand, Bandra West, Mumbai", dressCode: "Cocktail / Indo-western", sortOrder: 2 },
+  { name: "Pheras", startsAt: "2030-11-20T10:00:00+05:30", venueName: "ISKCON Temple Lawns", address: "Hare Krishna Land, Juhu, Mumbai", dressCode: "Traditional", sortOrder: 3 },
+  { name: "Reception", startsAt: "2030-11-20T19:30:00+05:30", venueName: "Grand Hyatt Ballroom", address: "Santacruz East, Mumbai", dressCode: "Formal", sortOrder: 4 },
 ];
 
 // [familyName, side, relation, email, memberNames, closeFamily?]
@@ -45,13 +45,13 @@ const FAMILIES: [string, "bride" | "groom", string, string, string[], boolean][]
 ];
 
 // Second demo wedding — shows the platform is multi-tenant and carries the new themes.
-const GK_WEDDING_DATE = new Date("2026-12-11T10:00:00+05:30");
+const GK_WEDDING_DATE = new Date("2030-12-11T10:00:00+05:30");
 
 const GK_EVENTS = [
-  { name: "Mehendi", startsAt: "2026-12-09T16:00:00+05:30", venueName: "Malhotra Farmhouse", address: "Chattarpur, New Delhi", dressCode: "Greens", sortOrder: 0 },
-  { name: "Sangeet", startsAt: "2026-12-10T19:00:00+05:30", venueName: "The Leela Palace Lawns", address: "Chanakyapuri, New Delhi", dressCode: "Shimmer & silk", sortOrder: 1 },
-  { name: "Pheras", startsAt: "2026-12-11T10:00:00+05:30", venueName: "Jagmandir Island Palace", address: "Lake Pichola, Udaipur", dressCode: "Traditional", sortOrder: 2 },
-  { name: "Reception", startsAt: "2026-12-11T19:30:00+05:30", venueName: "Taj Fateh Prakash Ballroom", address: "City Palace Road, Udaipur", dressCode: "Formal", sortOrder: 3 },
+  { name: "Mehendi", startsAt: "2030-12-09T16:00:00+05:30", venueName: "Malhotra Farmhouse", address: "Chattarpur, New Delhi", dressCode: "Greens", sortOrder: 0 },
+  { name: "Sangeet", startsAt: "2030-12-10T19:00:00+05:30", venueName: "The Leela Palace Lawns", address: "Chanakyapuri, New Delhi", dressCode: "Shimmer & silk", sortOrder: 1 },
+  { name: "Pheras", startsAt: "2030-12-11T10:00:00+05:30", venueName: "Jagmandir Island Palace", address: "Lake Pichola, Udaipur", dressCode: "Traditional", sortOrder: 2 },
+  { name: "Reception", startsAt: "2030-12-11T19:30:00+05:30", venueName: "Taj Fateh Prakash Ballroom", address: "City Palace Road, Udaipur", dressCode: "Formal", sortOrder: 3 },
 ];
 
 const GK_FAMILIES: [string, "bride" | "groom", string, string, string[], boolean][] = [

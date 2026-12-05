@@ -9,7 +9,7 @@ import { rateLimit } from "@/lib/auth/ratelimit";
 import { generateInviteToken, hashToken } from "@/lib/auth/tokens";
 import { normalizePhone } from "@/lib/site/slug";
 import { sendRishtaCode, sendRishtaLink, EmailBudgetError } from "@/lib/email/mailer";
-import { stripPhotoMetadata } from "@/lib/rishta/photo-meta";
+import { stripPhotoMetadata } from "@/lib/core/photo-meta";
 import {
   DECLARATIONS, NOTICE_VERSION, allowedExternal, defaultWindow, istToday, oldEnough, windowState,
 } from "@/lib/rishta/rules";

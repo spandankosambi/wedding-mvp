@@ -10,7 +10,7 @@ import type { CommitResult } from "@/lib/import/commit";
 import { UploadStep } from "./UploadStep";
 import { MappingStep } from "./MappingStep";
 import { ReviewGrid, blankRow, type OnExisting, type ScanInfo } from "./ReviewGrid";
-import { ScanStep } from "./ScanStep";
+import { ScanStep, type ScanInput } from "./ScanStep";
 import { sheetUpdateAction } from "../sheet-actions";
 import { SheetPlanView } from "../SheetTools";
 import type { SheetPlan } from "@/lib/guests/guest-sheet";
@@ -75,13 +75,15 @@ export function ImportWizard({
     setStep(nextMode === "direct" ? "review" : nextMode === "scan" ? "scan" : "upload");
   }
 
-  function scan(input: { file: File | null; text: string }) {
+  function scan(input: ScanInput) {
     setError(null);
     startTransition(async () => {
       const fd = new FormData();
       fd.set("weddingId", weddingId);
+      input.photos.forEach((b, i) => fd.append("photo", b, `page-${i + 1}.jpg`));
       if (input.file) fd.set("file", input.file);
       if (input.text.trim()) fd.set("text", input.text);
+      if (input.remarks.trim()) fd.set("remarks", input.remarks);
       const res = await safeCall(() => extractDocumentAction(fd));
       if (!res.ok) { setError(res.error); return; }
       setRows(res.rows);
@@ -206,7 +208,7 @@ export function ImportWizard({
             <p className="portal-eyebrow">Option two</p>
             <h2 className="mt-2 text-xl font-semibold tracking-tight">Scan a photo or document</h2>
             <p className="mt-2 text-sm leading-relaxed text-neutral-500">
-              A photo of a handwritten list, a Word or PDF file, or a pasted WhatsApp message. We read it into households and merge anyone already on the list — so the aunties can keep sending additions.
+              Photos of a handwritten list (several pages at once), a Word or PDF file, or a pasted WhatsApp message. We read it into households and merge anyone already on the list — so the aunties can keep sending additions.
             </p>
             <p className="mt-4 text-sm font-medium text-stone-800 group-hover:underline">Read a list →</p>
           </button>

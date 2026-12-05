@@ -13,7 +13,7 @@ vi.mock("@/lib/email/mailer", async (orig) => {
 });
 
 const R = await import("@/lib/rishta/rules");
-const M = await import("@/lib/rishta/photo-meta");
+const M = await import("@/lib/core/photo-meta");
 const P = await import("@/lib/rishta/profiles");
 const X = await import("@/lib/rishta/match");
 const H = await import("@/lib/rishta/host");

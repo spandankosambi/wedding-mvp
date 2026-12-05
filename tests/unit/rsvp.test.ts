@@ -10,7 +10,7 @@ beforeAll(async () => {
   await migrateDb();
   const [w] = await db.insert(weddings).values({
     slug: "r1", brideName: "A", groomName: "B",
-    theme: "raj-mahal", weddingDate: new Date("2026-11-20"),
+    theme: "raj-mahal", weddingDate: new Date("2030-11-20"),
   }).returning();
   weddingId = w.id;
   const [e1] = await db.insert(events).values({ weddingId, name: "Sangeet", startsAt: new Date(), venueName: "V", address: "X", sortOrder: 0 }).returning();

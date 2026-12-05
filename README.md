@@ -91,7 +91,7 @@ setting that's missing.
 | `RELAXED_TEST_LIMITS` | Browser tests only: seeded `@example.com` accounts skip sign-in limits. Ignored in production |
 | `BLOB_READ_WRITE_TOKEN` | Photo and music uploads |
 | `AZURE_TRANSLATOR_KEY`, `AZURE_TRANSLATOR_REGION` | Optional: better Gujarati/Hindi on printed cards |
-| `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_VISION_MODEL` | Optional: AI help in the guest-list import |
+| `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL`, `AI_VISION_MODEL` | Optional: AI help in the guest-list import, including reading photos of lists (up to 5 pages at once, 40 photos a day per wedding). Live: Vercel AI Gateway (`https://ai-gateway.vercel.sh/v1`) with `google/gemini-2.5-flash`, a key with a monthly spending cap |
 | `SEED_STAFF_EMAILS`, `SEED_ON_BUILD` | Seeding only |
 
 ## Project structure
