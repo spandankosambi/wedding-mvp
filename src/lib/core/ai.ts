@@ -53,6 +53,8 @@ export async function chatComplete(args: {
     ],
   };
   if (args.json) body.response_format = { type: "json_object" };
+  // several pages of names make a long reply: leave room for all of it
+  if (images.length) body.max_tokens = 32_000;
   // gpt-oss models spend their budget "thinking" unless told not to
   if (/gpt-oss/i.test(model)) body.reasoning_effort = "low";
 
@@ -65,10 +67,15 @@ export async function chatComplete(args: {
       body: JSON.stringify(body),
       signal: ctrl.signal,
     });
-    if (!res.ok) throw new Error(`AI request failed: HTTP ${res.status}`);
-    const data = (await res.json()) as { choices?: { message?: { content?: unknown } }[] };
+    if (!res.ok) {
+      // the service's own short reason (e.g. out of credit, unknown model), for the logs
+      const why = (await res.text().catch(() => "")).replace(/\s+/g, " ").slice(0, 200);
+      throw new Error(`AI request failed: HTTP ${res.status}${why ? ` ${why}` : ""}`);
+    }
+    const data = (await res.json()) as { choices?: { message?: { content?: unknown }; finish_reason?: string }[] };
     const content = data.choices?.[0]?.message?.content;
-    if (typeof content !== "string") throw new Error("AI reply had no content");
+    if (typeof content !== "string") throw new Error(`AI reply had no content (${data.choices?.[0]?.finish_reason ?? "no reason given"})`);
+    if (data.choices?.[0]?.finish_reason === "length") throw new Error("AI reply was cut off (too long)");
     return content;
   } finally {
     clearTimeout(timer);

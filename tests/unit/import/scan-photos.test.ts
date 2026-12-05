@@ -122,3 +122,21 @@ describe("photos of a guest list", () => {
     expect(textOf(sent[0])).toContain("Numbers are headcounts.");
   });
 });
+
+describe("a reply with small slips still gives the list", () => {
+  it("counts written as text, too many notes, a stray bad household: the rest is kept", async () => {
+    reply = {
+      households: [{ name: "Thakkar family", headcount: "4", members: ["Vikas", 9876543210] }, "junk", { name: "Joshi family", side: "Groom" }],
+      notes: Array.from({ length: 12 }, (_, i) => `note ${i}`),
+    };
+    const res = await extractDocumentAction(form({ photos: [photo("a")] }));
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+    expect(res.rows.map((r) => r.name)).toEqual(["Thakkar family", "Joshi family"]);
+    expect(res.notes).toHaveLength(5);
+  });
+  it("a reply cut off for length is a plain message", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ choices: [{ message: { content: '{"households":[{"name":"A' }, finish_reason: "length" }] }), { status: 200 }));
+    expect(await extractDocumentAction(form({ photos: [photo("a")] }))).toMatchObject({ ok: false, error: expect.stringContaining("couldn't read that photo") });
+  });
+});

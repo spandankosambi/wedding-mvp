@@ -1,4 +1,3 @@
-import { z } from "zod";
 import { unzipSync } from "fflate";
 import { aiConfigured, chatComplete } from "@/lib/core/ai";
 import { ImportError } from "./spreadsheet";
@@ -206,19 +205,42 @@ export function householdsToRows(households: ScanHousehold[], events: EventRef[]
 
 /* ------------------------------------------------------------------ AI extraction */
 
-const householdSchema = z.object({
-  name: z.string().max(200).optional().nullable(),
-  members: z.array(z.string().max(200)).max(60).optional().nullable(),
-  headcount: z.number().int().min(0).max(500).optional().nullable(),
-  side: z.enum(["bride", "groom", "both"]).optional().nullable(),
-  relation: z.string().max(200).optional().nullable(),
-  email: z.string().max(254).optional().nullable(),
-  events: z.array(z.string().max(100)).max(20).optional().nullable(),
-});
-const extractionSchema = z.object({
-  households: z.array(householdSchema).max(1000),
-  notes: z.array(z.string()).max(10).optional().nullable(),
-});
+/* The reader's reply is taken field by field: one odd value (a count written
+   as "4", a long note list) skips that value, never the whole list. */
+const str = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined);
+const strs = (v: unknown, max: number, each: number) =>
+  (Array.isArray(v) ? v : typeof v === "string" ? [v] : []).map((x) => str(typeof x === "number" ? String(x) : x, each)).filter((x): x is string => !!x).slice(0, max);
+function count(v: unknown): number | undefined {
+  const n = typeof v === "number" ? v : typeof v === "string" ? Number(v.match(/\d+/)?.[0]) : NaN;
+  return Number.isInteger(n) && n >= 0 && n <= 500 ? n : undefined;
+}
+function sideOf(v: unknown): ScanHousehold["side"] {
+  const s = typeof v === "string" ? v.toLowerCase().trim() : "";
+  return s === "bride" || s === "groom" || s === "both" ? s : undefined;
+}
+/** The households and notes in a reply, or null if it isn't a reply at all. */
+export function readReply(raw: string): { households: ScanHousehold[]; notes: string[] } | null {
+  let data: unknown;
+  try { data = JSON.parse(stripFences(raw)); } catch { return null; }
+  const obj = (Array.isArray(data) ? { households: data } : data) as { households?: unknown; notes?: unknown } | null;
+  if (!obj || typeof obj !== "object" || !Array.isArray(obj.households)) return null;
+  const households = obj.households.slice(0, 1000).flatMap((h): ScanHousehold[] => {
+    if (!h || typeof h !== "object") return [];
+    const r = h as Record<string, unknown>;
+    const out: ScanHousehold = {
+      name: str(r.name, 200),
+      members: strs(r.members, 60, 200),
+      headcount: count(r.headcount),
+      side: sideOf(r.side),
+      relation: str(r.relation, 200),
+      email: str(r.email, 254)?.toLowerCase(),
+      events: strs(r.events, 20, 100),
+      source: "ai",
+    };
+    return out.name || out.members.length || out.headcount ? [out] : [];
+  });
+  return { households, notes: strs(obj.notes, 5, 300) };
+}
 
 /**
  * Read a guest list out of free text or photos. Returns null when AI is off or the
@@ -254,25 +276,15 @@ export async function aiExtractHouseholds(
     remarks ? `Remarks from the person uploading:\n"""\n${remarks.replace(/"""/g, "\"\"")}\n"""` : "",
   ].filter(Boolean).join("\n\n");
 
-  let parsed: z.infer<typeof extractionSchema>;
+  let raw: string;
   try {
-    const raw = await chatComplete({ system, user, images: input.images, json: true, fetchImpl, timeoutMs: pages ? 45_000 + pages * 15_000 : undefined });
-    parsed = extractionSchema.parse(JSON.parse(stripFences(raw)));
-  } catch {
+    raw = await chatComplete({ system, user, images: input.images, json: true, fetchImpl, timeoutMs: pages ? 45_000 + pages * 15_000 : undefined });
+  } catch (e) {
+    // the reason only (status, timeout), never the list itself
+    console.error(`[ai scan] request failed (${pages} photo(s)):`, e instanceof Error ? e.message : String(e));
     return null;
   }
-  const households: ScanHousehold[] = parsed.households
-    .map((h) => ({
-      name: h.name?.trim() || undefined,
-      members: (h.members ?? []).map((m) => m.trim()).filter(Boolean),
-      headcount: h.headcount ?? undefined,
-      side: h.side ?? undefined,
-      relation: h.relation?.trim() || undefined,
-      email: h.email?.trim().toLowerCase() || undefined,
-      events: (h.events ?? []).map((e) => e.trim()).filter(Boolean),
-      source: "ai",
-    }))
-    .filter((h) => h.name || h.members.length || h.headcount);
-  const notes = (parsed.notes ?? []).map((n) => n.trim()).filter(Boolean).slice(0, 5);
-  return { households, notes };
+  const reply = readReply(raw);
+  if (!reply) console.error(`[ai scan] reply wasn't a guest list (${pages} photo(s), ${raw.length} characters)`);
+  return reply;
 }
