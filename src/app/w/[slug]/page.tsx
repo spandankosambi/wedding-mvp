@@ -28,6 +28,8 @@ import { InviteBar } from "./sections/InviteBar";
 import { getFamilyByToken } from "@/lib/guests/rsvp";
 import { fmtWeddingDate } from "@/lib/core/format";
 import { galleryOf } from "@/lib/site/gallery";
+import { stateFor } from "@/lib/rishta/profiles";
+import { EventReply } from "./sections/EventReply";
 
 export const dynamic = "force-dynamic";
 
@@ -43,16 +45,25 @@ type SearchParams = Promise<{ [key: string]: string | string[] | undefined }>;
 /** The household behind ?invite=<token>, if the token is current and belongs
     to this wedding. Anything else just shows the ordinary site. */
 async function invitedGuest(weddingId: string, searchParams: SearchParams): Promise<
-  (InvitedGuest & { eventIds: Set<string>; showTravel: boolean; side: FamilySide }) | null
+  (InvitedGuest & {
+    token: string; eventIds: Set<string>; showTravel: boolean; side: FamilySide;
+    members: { id: string; fullName: string }[];
+    replies: Map<string, { status: "attending" | "declined"; guestIds: string[] | null }>;
+  }) | null
 > {
   const token = (await searchParams).invite;
   if (typeof token !== "string" || token.length < 20 || token.length > 100) return null;
   const data = await getFamilyByToken(token);
   if (!data || data.wedding.id !== weddingId) return null;
+  const rishta = (await stateFor(weddingId)).phase;
   return {
+    token,
     familyName: data.family.name,
-    href: `/rsvp/${token}`,
     answered: data.events.some((e) => e.rsvp),
+    note: data.events.find((e) => e.rsvp?.note)?.rsvp?.note ?? "",
+    rishtaHref: rishta === "open" || rishta === "before" ? `/rsvp/${token}/rishta` : null,
+    members: data.members.map((m) => ({ id: m.id, fullName: m.fullName })),
+    replies: new Map(data.events.flatMap((e) => (e.rsvp ? [[e.id, { status: e.rsvp.status, guestIds: e.rsvp.guestIds }] as const] : []))),
     eventIds: new Set(data.events.map((e) => e.id)),
     showTravel: data.family.showTravel,
     // a household from before the split ("both") sees the bride's family's look
@@ -146,7 +157,11 @@ export default async function WeddingPage({
       <Hero wedding={wedding} side={side} city={weddingCity(wedding.city, events)} decor={wedding.decor} />
       <Marquee items={[...shown.map((e) => e.name), fmtWeddingDate(wedding.weddingDate)]} />
       <Story theme={wedding.theme} story={wedding.story} no={storyNo} divider={wedding.decor.divider} />
-      <EventTimeline theme={wedding.theme} events={shown} no={eventsNo} icons={wedding.decor.icons} names={sideNamesOf(wedding)} />
+      <EventTimeline theme={wedding.theme} events={shown} no={eventsNo} icons={wedding.decor.icons} names={sideNamesOf(wedding)}
+        replies={invite ? Object.fromEntries(shown.map((e) => [e.id, (
+          <EventReply key={e.id} token={invite.token} couple={namesFor(wedding, side).couple} members={invite.members} initial={invite.replies.get(e.id) ?? null}
+            event={{ id: e.id, name: e.name, startsAtISO: e.startsAt.toISOString(), timeZone: e.timeZone, venueName: e.venueName, address: e.address, mapUrl: e.mapUrl, durationMinutes: e.durationMinutes, dressCode: e.dressCode }} />
+        )])) : undefined} />
       {hasTravel && <TravelStay travel={wedding.travel} no={travelNo} />}
       {gallery.enabled && <Gallery theme={wedding.theme} no={galleryNo} photos={gallery.photos} />}
       <ThingsToKnow items={wedding.know} no={knowNo} />
@@ -162,7 +177,7 @@ export default async function WeddingPage({
         <MadeWith className="mt-5" />
       </footer>
       {wedding.music && <MusicPlayer url={wedding.music.url} name={wedding.music.name} raised={!!invite} />}
-      {invite && <InviteBar familyName={invite.familyName} href={invite.href} answered={invite.answered} />}
+      {invite && <InviteBar familyName={invite.familyName} answered={invite.answered} />}
     </main>
   );
 }

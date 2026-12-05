@@ -31,7 +31,7 @@ export default async function HouseholdRishtaPage({ params }: { params: Promise<
   }
   const { family, wedding } = data;
   const { phase, settings } = await stateFor(wedding.id);
-  const back = <a href={`/rsvp/${token}`} className="kicker" style={{ color: "var(--ink-soft)", letterSpacing: "0.18em" }}>← Back to your RSVP</a>;
+  const back = <a href={`/rsvp/${token}`} className="kicker" style={{ color: "var(--ink-soft)", letterSpacing: "0.18em" }}>← Back to the invitation</a>;
   if (phase === "off") {
     return <Note theme={wedding.theme} title="Rishta Corner isn't open for this wedding.">{back}</Note>;
   }

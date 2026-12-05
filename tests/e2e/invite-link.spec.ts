@@ -8,9 +8,10 @@ function tokenOf(family: string) {
   return line.split("/rsvp/")[1].trim();
 }
 
-test("an invitation opens the wedding site first, then leads to the family's own RSVP", async ({ page }) => {
+test("an invitation opens the wedding site, where the family replies under each celebration", async ({ page }) => {
   const token = tokenOf("The Guptas");
   await page.goto(`/w/ananya-weds-arjun?invite=${token}`);
+  await page.waitForLoadState("networkidle");
 
   // it's the couple's site, greeting the household by name
   await expect(page.getByText(/Ananya/i).first()).toBeVisible();
@@ -18,35 +19,34 @@ test("an invitation opens the wedding site first, then leads to the family's own
   await expect(bar).toContainText("Dear The Guptas, you're invited");
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/invite-site.png` });
 
-  // the RSVP section speaks to them, and its button opens their personal page
+  // the bar takes them to the celebrations, where each has its own reply
+  await bar.getByRole("link", { name: /Reply|Your replies/ }).click();
+  await expect(page).toHaveURL(/#celebrations$/);
+  await expect(page.getByTestId("event-reply")).toHaveCount(3); // invited to 3 of the 5
+  await expect(bar).toHaveAttribute("inert", ""); // steps aside while they reply
+
+  // the RSVP section speaks to them and points back up; no separate page
   const section = page.locator("#rsvp");
   await section.scrollIntoViewIfNeeded();
   await expect(section.getByRole("heading", { name: "Will The Guptas be joining us?" })).toBeVisible();
-  await expect(bar).toHaveAttribute("inert", ""); // steps aside while the section shows
+  await expect(section.getByRole("link", { name: /Reply to each celebration|See your answers/ })).toHaveAttribute("href", "#celebrations");
   if (process.env.SHOTS_DIR) await page.screenshot({ path: `${process.env.SHOTS_DIR}/invite-rsvp-section.png` });
-  await section.getByRole("link", { name: "Confirm your attendance" }).click();
-  await expect(page).toHaveURL(new RegExp(`/rsvp/${token}$`));
-  await expect(page.getByRole("heading", { name: "Dear The Guptas," })).toBeVisible();
 
-  // and back to the site, still personal
-  await page.getByRole("link", { name: "← The wedding site" }).click();
-  await expect(page).toHaveURL(new RegExp(`/w/ananya-weds-arjun\\?invite=${token}$`));
-  await expect(page.getByTestId("invite-bar")).toBeVisible();
-
-  // the floating bar goes straight to their RSVP too
-  await page.getByTestId("invite-bar").getByRole("link", { name: "RSVP" }).click();
-  await expect(page).toHaveURL(new RegExp(`/rsvp/${token}$`));
+  // the old personal RSVP address (in emails, on cards) opens this same site
+  await page.goto(`/rsvp/${token}`);
+  await expect(page).toHaveURL(new RegExp(`/w/ananya-weds-arjun\\?invite=${token}#celebrations$`));
 });
 
-test("a family that has replied is offered their answers, not a fresh RSVP", async ({ page }) => {
+test("a family that has replied sees their answers", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); // a phone, where most invitations are opened
   await page.goto(`/w/ananya-weds-arjun?invite=${tokenOf("The Iyers")}`);
-  await expect(page.getByTestId("invite-bar").getByRole("link", { name: "Your RSVP" })).toBeVisible();
+  await expect(page.getByTestId("invite-bar").getByRole("link", { name: "Your replies" })).toBeVisible();
   if (process.env.SHOTS_DIR) {
     await page.waitForTimeout(2500); // let the opening animation settle
     await page.screenshot({ path: `${process.env.SHOTS_DIR}/invite-phone.png` });
   }
-  await expect(page.locator("#rsvp").getByRole("link", { name: "See or change your RSVP" })).toBeAttached();
+  await expect(page.locator("#rsvp").getByRole("link", { name: /See your answers/ })).toBeAttached();
+  await expect(page.locator("[data-testid=event-reply] button[aria-pressed=true]").first()).toBeAttached();
 });
 
 test("an old, wrong or other wedding's code opens nothing: only names and the date", async ({ page }) => {

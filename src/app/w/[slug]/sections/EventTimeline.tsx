@@ -29,9 +29,13 @@ type EventRow = {
   side?: Side;
 };
 
-export function EventTimeline({ theme: _theme, events, no = "02", icons = false, names }: { theme: string; events: EventRow[]; no?: string; icons?: boolean; names?: SideNames }) {
+export function EventTimeline({ theme: _theme, events, no = "02", icons = false, names, replies }: {
+  theme: string; events: EventRow[]; no?: string; icons?: boolean; names?: SideNames;
+  /** a household's reply under each celebration (their private invitation only) */
+  replies?: Record<string, React.ReactNode>;
+}) {
   return (
-    <section className="mx-auto max-w-5xl px-6 py-24 md:py-32">
+    <section id="celebrations" className="mx-auto max-w-5xl scroll-mt-4 px-6 py-24 md:py-32">
       <SectionHeader no={no} title="The Celebrations" />
       <ol>
         {events.map((e, i) => (
@@ -90,6 +94,7 @@ export function EventTimeline({ theme: _theme, events, no = "02", icons = false,
                 )}
               </div>
             </div>
+            {replies?.[e.id] && <div className="md:col-span-11 md:col-start-2">{replies[e.id]}</div>}
           </li>
         ))}
       </ol>

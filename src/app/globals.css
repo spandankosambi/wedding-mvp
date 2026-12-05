@@ -1493,10 +1493,6 @@ html.fx .themed[data-motion="lively"] .reveal.is-in { opacity: 1; transform: non
   .page-loading-ring.r2 { opacity: 0.6; } .page-loading-ring.r3 { opacity: 0.3; }
 }
 
-/* The personal RSVP page once they've replied */
-.rsvp-back-form { display: none; }
-[data-rsvp="done"] .rsvp-back-form { display: inline-block; }
-[data-rsvp="done"] .rsvp-back-site, [data-rsvp="done"] .rsvp-intro { display: none; }
 
 /* Guest list row actions: icons in a small square that lights on hover */
 .row-icon { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 0.5rem; border: 1px solid transparent; color: #625c54; transition: background-color 0.15s, color 0.15s, border-color 0.15s; }

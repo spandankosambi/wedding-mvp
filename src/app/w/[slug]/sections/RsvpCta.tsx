@@ -1,10 +1,11 @@
 import { fmtWeddingDate } from "@/lib/core/format";
 import type { RsvpPerson } from "@/lib/guests/contacts";
 import { ContactList } from "./ContactList";
+import { ReplyNote } from "./ReplyNote";
 import { sharePath } from "@/lib/site/share";
 
 /** A household that arrived from its personal invitation. */
-export type InvitedGuest = { familyName: string; href: string; answered: boolean };
+export type InvitedGuest = { token: string; familyName: string; answered: boolean; note: string; rishtaHref: string | null };
 
 export function RsvpCta({
   slug, side, shareKey = null, open, deadline, contacts = [], invite,
@@ -37,17 +38,27 @@ export function RsvpCta({
               style={{ "--rd": "0.15s" } as React.CSSProperties}
             >
               {invite.answered
-                ? "Thank you for replying. Plans change — you can look at or update your answers anytime."
-                : "Your family's names are already on the list — just tick who's coming to each celebration."}
+                ? "Thank you for replying. Plans change: you can change your answer under each celebration anytime."
+                : "Your family's names are already on the list. Tap Attending or Can't make it under each celebration above."}
               {!invite.answered && deadline ? ` Kindly reply by ${fmtWeddingDate(deadline)}.` : ""}
             </p>
             <a
-              href={invite.href}
+              href="#celebrations"
               className="rsvp-cta reveal"
               style={{ background: "var(--band-ink)", color: "var(--band-bg)", "--rd": "0.25s" } as React.CSSProperties}
             >
-              {invite.answered ? "See or change your RSVP" : "Confirm your attendance"} <span aria-hidden>→</span>
+              {invite.answered ? "See your answers" : "Reply to each celebration"} <span aria-hidden>↑</span>
             </a>
+            <ReplyNote token={invite.token} initial={invite.note} />
+            {/* only on the household's own link, never the shared one */}
+            {invite.rishtaHref && (
+              <a href={invite.rishtaHref} className="mx-auto mt-10 block max-w-xl p-5 text-left" data-testid="rishta-card" style={{ border: "1px solid currentColor" }}>
+                <span className="font-display text-xl">Rishta Corner</span>
+                <span className="mt-1 block text-sm opacity-80">
+                  Someone single in your family? Start a profile for them to meet other guests of this wedding. They decide whether to publish it.
+                </span>
+              </a>
+            )}
           </>
         ) : open ? (
           <>

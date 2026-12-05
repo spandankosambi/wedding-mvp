@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from "vitest";
 import { db, migrateDb } from "@/db/client";
 import { weddings, events, families, guests, eventInvites } from "@/db/schema";
 import { generateInviteToken, tokenExpiry } from "@/lib/auth/tokens";
-import { getFamilyByToken, submitRsvp, getRsvpSummary } from "@/lib/guests/rsvp";
+import { getFamilyByToken, submitRsvp, getRsvpSummary, saveRsvpNote } from "@/lib/guests/rsvp";
 
 let token: string, eventA: string, eventB: string, weddingId: string;
 
@@ -55,5 +55,22 @@ describe("submitRsvp", () => {
     expect(fam?.events[0].rsvp).toMatchObject({ status: "declined", headcount: 0 }); // declined forces 0
     const summary = await getRsvpSummary(weddingId);
     expect(summary.find((s) => s.eventId === eventA)).toMatchObject({ invitedFamilies: 1, responded: 1, attendingHeadcount: 0 });
+  });
+});
+
+describe("replies one celebration at a time, and the note", () => {
+  it("a reply saved on its own keeps the household's note; the note can be changed or cleared", async () => {
+    const note = async () => (await getFamilyByToken(token))!.events[0].rsvp?.note ?? null;
+    expect((await submitRsvp({ token, responses: [{ eventId: eventA, status: "attending", headcount: 1 }] })).ok).toBe(true);
+    expect((await saveRsvpNote(token, "Arriving late")).ok).toBe(true);
+    expect(await note()).toBe("Arriving late");
+    expect((await submitRsvp({ token, responses: [{ eventId: eventA, status: "declined" }] })).ok).toBe(true);
+    expect(await note()).toBe("Arriving late");
+    await saveRsvpNote(token, "");
+    expect(await note()).toBeNull();
+  });
+  it("a note needs a valid link and isn't too long", async () => {
+    expect(await saveRsvpNote("not-a-real-token-1234567890", "hi")).toMatchObject({ ok: false });
+    expect(await saveRsvpNote(token, "x".repeat(501))).toMatchObject({ ok: false });
   });
 });

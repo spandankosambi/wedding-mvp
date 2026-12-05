@@ -1,7 +1,7 @@
 "use server";
 import { headers } from "next/headers";
 import { rateLimit, visitorIp } from "@/lib/auth/ratelimit";
-import { getFamilyByToken, submitRsvp } from "@/lib/guests/rsvp";
+import { getFamilyByToken, saveRsvpNote, submitRsvp } from "@/lib/guests/rsvp";
 import { googleCalendarLink, icsFile, maskEmail } from "@/lib/email/calendar";
 import { namesFor } from "@/lib/site/looks";
 import { appOrigin } from "@/lib/core/origin";
@@ -58,4 +58,9 @@ export async function submitRsvpAction(input: {
   } catch {
     return { ok: true, emailedTo: null }; // the RSVP is saved either way; the download still works
   }
+}
+
+/** The household's note to the family ("someone missing from the list…"). */
+export async function saveRsvpNoteAction(token: string, note: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  return saveRsvpNote(token, note, visitorIp(await headers()));
 }

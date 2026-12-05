@@ -8,14 +8,19 @@ import { useEffect, useState } from "react";
  * Steps aside while the RSVP section itself is on screen, so the two
  * buttons never sit on top of each other.
  */
-export function InviteBar({ familyName, href, answered }: { familyName: string; href: string; answered: boolean }) {
+export function InviteBar({ familyName, answered }: { familyName: string; answered: boolean }) {
   const [hidden, setHidden] = useState(false);
 
   useEffect(() => {
-    const el = document.getElementById("rsvp");
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([e]) => setHidden(e.isIntersecting), { threshold: 0.15 });
-    io.observe(el);
+    // out of the way while they're replying (the celebrations) or on the RSVP section
+    const els = ["celebrations", "rsvp"].map((id) => document.getElementById(id)).filter((x): x is HTMLElement => !!x);
+    if (!els.length || typeof IntersectionObserver === "undefined") return;
+    const seen = new Set<Element>();
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) (e.isIntersecting ? seen.add(e.target) : seen.delete(e.target));
+      setHidden(seen.size > 0);
+    }, { threshold: 0.05 });
+    els.forEach((el) => io.observe(el));
     return () => io.disconnect();
   }, []);
 
@@ -44,11 +49,11 @@ export function InviteBar({ familyName, href, answered }: { familyName: string; 
           <span className="hidden sm:inline">, you&apos;re invited</span>
         </span>
         <a
-          href={href}
+          href="#celebrations"
           className="shrink-0 rounded-full px-5 py-2.5 text-xs uppercase tracking-[0.18em] transition-opacity hover:opacity-90"
           style={{ background: "var(--accent)", color: "var(--surface)" }}
         >
-          {answered ? "Your RSVP" : "RSVP"}
+          {answered ? "Your replies" : "Reply"}
         </a>
       </div>
     </div>

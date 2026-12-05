@@ -88,12 +88,25 @@ export async function submitRsvp(input: unknown, clientKey = "local"):
     const guestIds = r.status === "declined" ? [] : r.guestIds ? [...new Set(r.guestIds)] : attendeesFromCount(r.headcount!, memberIds);
     const headcount = r.status === "declined" ? 0 : r.guestIds ? guestIds!.length : r.headcount!;
     await db.insert(rsvps)
-      .values({ eventId: r.eventId, familyId: fam.family.id, status: r.status, headcount, guestIds, note: r.note })
+      .values({ eventId: r.eventId, familyId: fam.family.id, status: r.status, headcount, guestIds, note: r.note || fam.events.find((e) => e.rsvp?.note)?.rsvp?.note || null })
       .onConflictDoUpdate({
         target: [rsvps.eventId, rsvps.familyId],
-        set: { status: r.status, headcount, guestIds, note: r.note ?? null, respondedAt: new Date() },
+        // no note sent: the household's note stays as it was ("" clears it)
+        set: { status: r.status, headcount, guestIds, ...(r.note !== undefined ? { note: r.note || null } : {}), respondedAt: new Date() },
       });
   }
+  return { ok: true };
+}
+
+/** The household's note to the family, kept with each of its answers. */
+export async function saveRsvpNote(token: unknown, note: unknown, clientKey = "local"):
+  Promise<{ ok: true } | { ok: false; error: string }> {
+  if (typeof token !== "string" || token.length < 20 || typeof note !== "string" || note.length > 500) return { ok: false, error: "invalid input" };
+  if (!await rateLimit(`rsvp:${clientKey}`) || !await rateLimit(`rsvp:tok:${token.slice(0, 12)}`)) return { ok: false, error: "too many requests" };
+  const fam = await getFamilyByToken(token);
+  if (!fam) return { ok: false, error: "invalid token" };
+  if (!fam.events.some((e) => e.rsvp)) return { ok: false, error: "answer first" };
+  await db.update(rsvps).set({ note: note.trim() || null }).where(eq(rsvps.familyId, fam.family.id));
   return { ok: true };
 }
 

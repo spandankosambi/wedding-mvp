@@ -219,7 +219,7 @@ function sideOf(v: unknown): ScanHousehold["side"] {
   return s === "bride" || s === "groom" || s === "both" ? s : undefined;
 }
 /** The households and notes in a reply, or null if it isn't a reply at all. */
-export function readReply(raw: string): { households: ScanHousehold[]; notes: string[] } | null {
+function readReply(raw: string): { households: ScanHousehold[]; notes: string[] } | null {
   let data: unknown;
   try { data = JSON.parse(stripFences(raw)); } catch { return null; }
   const obj = (Array.isArray(data) ? { households: data } : data) as { households?: unknown; notes?: unknown } | null;

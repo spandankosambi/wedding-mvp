@@ -22,17 +22,19 @@ test("attending: add to calendar, by download, Google link and email", async ({ 
   const url = fs.readFileSync("var/e2e-seed.txt", "utf8").split("\n").find((l) => l.startsWith("The Guptas:"))!.split(": ")[1].trim();
   const token = url.split("/rsvp/")[1];
   await page.goto(url);
-  const cards = page.getByTestId("event-card");
-  await cards.nth(0).getByRole("button", { name: /attending/i }).click();
-  await page.getByRole("button", { name: /send rsvp/i }).click();
+  await page.waitForLoadState("networkidle");
+  const first = page.getByTestId("event-reply").nth(0);
+  await first.getByRole("button", { name: /^attending$/i }).click();
+  await expect(first.getByTestId("reply-state")).toHaveText("Saved");
 
-  const cal = page.getByTestId("add-to-calendar");
+  const cal = first.getByTestId("event-calendar");
   await expect(cal).toBeVisible();
-  await expect(page.getByTestId("calendar-emailed")).toContainText("gu•••@example.com");
-  await expect(cal.getByRole("link", { name: "Add to Google Calendar" }).first()).toHaveAttribute("href", /calendar\.google\.com/);
-  await expect(cal.getByRole("link", { name: /Download calendar file/ })).toHaveAttribute("href", `/rsvp/${token}/calendar`);
+  await expect(cal).toContainText("gu•••@example.com");
+  await expect(cal.getByRole("link", { name: "Google Calendar" })).toHaveAttribute("href", /calendar\.google\.com/);
+  const phoneHref = await cal.getByRole("link", { name: "Phone calendar" }).getAttribute("href");
+  expect(phoneHref).toMatch(new RegExp(`^/rsvp/${token}/calendar\\?event=`));
 
-  const ics = await page.request.get(`/rsvp/${token}/calendar`);
+  const ics = await page.request.get(phoneHref!);
   expect(ics.status()).toBe(200);
   expect(ics.headers()["content-type"]).toContain("text/calendar");
   const body = await ics.text();
@@ -48,10 +50,9 @@ test("attending: add to calendar, by download, Google link and email", async ({ 
   expect(body).toMatch(/DTSTART:(\d{8}T\d{6}Z)[\s\S]*DTEND:/);
 
   // changing their mind about that celebration cancels it on their calendar
-  await page.goto(url);
-  await page.getByTestId("event-card").nth(0).getByRole("button", { name: /can.t make it|declin|regret/i }).click();
-  await page.getByRole("button", { name: /send rsvp|update rsvp/i }).click();
-  await expect(page.getByText(/saved/i).first()).toBeVisible();
+  await first.getByRole("button", { name: /can.t make it/i }).click();
+  await expect(first.getByTestId("reply-state")).toHaveText("Saved");
+  await expect(first.getByTestId("event-calendar")).toHaveCount(0);
   const cancel = mails().reverse().find((m) => m.to === "gupta@example.com" && m.ics);
   expect(cancel.subject).toMatch(/^Cancelled: /);
   expect(cancel.ics).toContain("METHOD:CANCEL");
@@ -204,23 +205,6 @@ test("time zone per celebration: picked from the venue, shown to guests in local
   await page.goto("/w/ananya-weds-arjun?side=groom&k=sample");
   await expect(page.getByText(/7:00 pm Dubai time/).first()).toBeVisible();
   void name;
-});
-
-test("after replying: no 'tell us who's coming', and back returns to the RSVP", async ({ page }) => {
-  const url = fs.readFileSync("var/e2e-seed.txt", "utf8").split("\n").find((l) => l.startsWith("The Iyers:"))?.split(": ")[1]?.trim()
-    ?? fs.readFileSync("var/e2e-seed.txt", "utf8").split("\n").find((l) => l.includes("/rsvp/"))!.split(": ")[1].trim();
-  await page.goto(url);
-  await expect(page.getByText(/Tell us who.s coming/)).toBeVisible();
-  await page.getByTestId("event-card").nth(0).getByRole("button", { name: /attending/i }).click();
-  await page.getByRole("button", { name: /send rsvp|update rsvp/i }).click();
-  await expect(page.getByText(/Your answers are saved/)).toBeVisible();
-  await expect(page.getByText(/Tell us who.s coming/)).toBeHidden();
-  await expect(page.getByRole("link", { name: "← The wedding site" })).toBeHidden();
-  // the footer, with the feedback form, is on the thank-you screen too
-  await expect(page.getByTestId("made-with").getByRole("button", { name: "Questions or feedback? Contact us" })).toBeVisible();
-  await page.getByRole("link", { name: "← Back to your RSVP" }).click();
-  await expect(page.getByTestId("made-with")).toBeVisible();
-  await expect(page.getByRole("button", { name: /send rsvp|update rsvp/i })).toBeVisible();
 });
 
 test("the section you're reading is lit in the left list", async ({ page }) => {
