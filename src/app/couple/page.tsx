@@ -6,7 +6,7 @@ import { weddings } from "@/db/schema";
 import { requireRole } from "@/lib/auth/authz";
 import { istParts } from "@/lib/site/editor";
 import { getLooks, sideName } from "@/lib/site/looks";
-import { sidesOf } from "@/lib/auth/access";
+import { allows, sidesOf } from "@/lib/auth/access";
 import { sharePath } from "@/lib/site/share";
 import { getChecklist } from "@/lib/site/checklist";
 import { PortalFrame, Checklist, ChecklistTable } from "./PortalFrame";
@@ -21,6 +21,7 @@ import { Field } from "@/components/Field";
 import { PageTour } from "@/app/_tour/PageTour";
 import { settingsFor } from "@/lib/rishta/profiles";
 import { hostCounts } from "@/lib/rishta/host";
+import { guestNoteCount } from "@/lib/guests/notes";
 
 export const dynamic = "force-dynamic";
 
@@ -62,6 +63,9 @@ export default async function CouplePage({
   const attending = all.guests.length;
   // Rishta Corner: the couple's (and admin's) door to it, once it's switched on
   // (admin always sees it, to switch it on during the pilot)
+  // what households wrote with their RSVP, for each side this person can see
+  const noteSides = (["bride", "groom"] as const).filter((s) => allows(staff.access, "guests", s));
+  const noteCounts = await Promise.all(noteSides.map(async (s) => ({ side: s, count: await guestNoteCount(weddingId!, s) })));
   const rishtaOn = staff.role !== "committee" && (await settingsFor(weddingId)).enabled;
   const rishta = rishtaOn || staff.role === "admin" ? { on: rishtaOn, ...(await hostCounts(weddingId)) } : null;
 
@@ -134,6 +138,21 @@ export default async function CouplePage({
           );
         })}
       </div>
+
+      {noteCounts.length > 0 && (
+        <section className="portal-panel mb-8 p-6" aria-label="Notes from guests" data-testid="overview-notes">
+          <h2 className="font-semibold">Notes from guests</h2>
+          <p className="mt-1 text-sm text-neutral-600">What households wrote with their RSVP: someone missing, food, arrival times.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            {noteCounts.map(({ side, count }) => (
+              <Link key={side} href={`/committee?${new URLSearchParams({ ...(staff.role === "admin" ? { wedding: weddingId } : {}), family: side, view: "notes" })}#list`}
+                className="portal-button-secondary">
+                {noteCounts.length > 1 ? `${sn[side]}'s side: ` : ""}{count ? `${count} note${count === 1 ? "" : "s"}` : "no notes yet"} →
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
 
       {rishta && (
         <section className="portal-panel mb-8 flex flex-wrap items-center justify-between gap-4 p-6" aria-label="Rishta Corner">

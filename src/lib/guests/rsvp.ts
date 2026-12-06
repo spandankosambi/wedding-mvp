@@ -106,7 +106,8 @@ export async function saveRsvpNote(token: unknown, note: unknown, clientKey = "l
   const fam = await getFamilyByToken(token);
   if (!fam) return { ok: false, error: "invalid token" };
   if (!fam.events.some((e) => e.rsvp)) return { ok: false, error: "answer first" };
-  await db.update(rsvps).set({ note: note.trim() || null }).where(eq(rsvps.familyId, fam.family.id));
+  // a new note counts as their latest word, so it rises to the top of the couple's notes
+  await db.update(rsvps).set({ note: note.trim() || null, respondedAt: new Date() }).where(eq(rsvps.familyId, fam.family.id));
   return { ok: true };
 }
 

@@ -20,6 +20,8 @@ import { eventForSide } from "@/lib/site/sides";
 import { asFamilySide, sideName, type FamilySide } from "@/lib/site/looks";
 import { FamilyTable } from "./FamilyTable";
 import { StayView } from "./StayView";
+import { NotesView } from "./NotesView";
+import { guestNotes } from "@/lib/guests/notes";
 import { GuestTable } from "./GuestTable";
 import { FloatingSave } from "@/components/FloatingSave";
 import { saveStaysAction } from "./actions";
@@ -35,7 +37,7 @@ export default async function CommitteePage({
   const staff = await requireRole(["committee", "couple", "admin"]);
   const sp = await searchParams;
   const requested = sp.wedding;
-  const view = sp.view === "guests" ? "guests" : sp.view === "stay" ? "stay" : "families";
+  const view = sp.view === "guests" ? "guests" : sp.view === "stay" ? "stay" : sp.view === "notes" ? "notes" : "families";
   // each family keeps its own guest list
   const family: FamilySide = asFamilySide(sp.family) ?? homeSide(staff.access);
   if (!allows(staff.access, "guests", family)) redirect("/couple");
@@ -56,12 +58,13 @@ export default async function CommitteePage({
   const summary = await getRsvpSummary(weddingId, family);
   const fams = await db.select().from(families)
     .where(and(eq(families.weddingId, weddingId), eq(families.side, family))).orderBy(families.createdAt);
-  const link = (over: { family?: FamilySide; view?: "families" | "guests" | "stay" }) => {
+  const link = (over: { family?: FamilySide; view?: "families" | "guests" | "stay" | "notes" }) => {
     const v = over.view ?? view, f = over.family ?? family;
     const q = new URLSearchParams({ ...(staff.role === "admin" ? { wedding: weddingId } : {}), family: f, ...(v !== "families" ? { view: v } : {}) });
     return `/committee?${q}`;
   };
   const famIds = fams.map((f) => f.id);
+  const notes = await guestNotes(weddingId, family);
   // shared-link replies that may be a household already on this side's list
   const matchIds = [...new Set(fams.map((f) => f.possibleMatchFamilyId).filter((id): id is string => !!id))];
   const matchNames = new Map(matchIds.length
@@ -141,15 +144,22 @@ export default async function CommitteePage({
       </header>
 
       {/* per-event summary strip */}
-      <div className="mb-8" id="replies"><SummaryCards summary={summary} /></div>
+      <div className="mb-8" id="replies">
+        <SummaryCards summary={summary} />
+        {notes.length > 0 && view !== "notes" && (
+          <Link href={`${link({ view: "notes" })}#list`} className="portal-button-secondary mt-4 inline-flex" data-testid="notes-count">
+            {notes.length} note{notes.length === 1 ? "" : "s"} from guests →
+          </Link>
+        )}
+      </div>
 
       {/* Families ⇄ Guests: same data, two ways to work through it */}
-      <nav id="list" className="mb-4 inline-flex rounded-lg border border-neutral-200 bg-white p-1 text-sm" aria-label="View">
-        {(["families", "guests", "stay"] as const).map((v) => {
+      <nav id="list" className="mb-4 inline-flex max-w-full flex-wrap rounded-lg border border-neutral-200 bg-white p-1 text-sm" aria-label="View">
+        {(["families", "guests", "stay", "notes"] as const).map((v) => {
           return (
             <Link key={v} href={link({ view: v })} aria-current={view === v ? "page" : undefined}
               className={`rounded-md px-4 py-1.5 font-medium ${view === v ? "bg-stone-800 text-white" : "text-neutral-600 hover:text-neutral-900"}`}>
-              {v === "families" ? `Families · ${rows.length}` : v === "guests" ? `Guests · ${allGuests.length}` : "Hotels & rooms"}
+              {v === "families" ? `Families · ${rows.length}` : v === "guests" ? `Guests · ${allGuests.length}` : v === "stay" ? "Hotels & rooms" : `Notes · ${notes.length}`}
             </Link>
           );
         })}
@@ -165,6 +175,8 @@ export default async function CommitteePage({
           rows={rows}
           readOnly={readOnly}
         />
+      ) : view === "notes" ? (
+        <NotesView notes={notes} familiesHref={link({ view: "families" })} />
       ) : view === "stay" ? (
         <StayView
           weddingId={weddingId}
