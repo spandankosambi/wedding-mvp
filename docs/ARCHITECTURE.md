@@ -113,6 +113,18 @@ There's no separate API server. Two kinds of server entry point, both in `src/ap
   counts the last 24 hours. Past `EMAIL_DAILY_BUDGET − 50`, mail that can wait is queued; sign-in
   links may use the last 50. `/admin` shows the count and sends the queue.
 
+## Replying on the wedding site
+
+On a household's private link, each celebration has its own reply (`w/[slug]/sections/EventReply`),
+and the reply sheet (`ReplySheet`) has every celebration in one place, with "We'll attend all" and
+"Can't make any" (one `submitRsvpAction` call with every answer) and names for all of them
+(`lib/guests/reply-all.ts`). It opens from the bar at the bottom (`InviteBar`), the top of The
+Celebrations and the RSVP section. `ReplyStore` holds the household's answers and note for the
+page, so the sheet, each celebration, the note (`ReplyNote`, in the sheet and the RSVP section)
+and the bar always show the same thing. "Add to your calendar" in the sheet downloads one file
+with every celebration they're attending (`/rsvp/[token]/calendar`). Shared links and QR codes
+have none of this; they keep the open form.
+
 ## The reply bell
 
 `src/lib/guests/reply-changes.ts`. Every path that changes a household's answers

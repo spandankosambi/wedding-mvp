@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { submitRsvpAction } from "@/app/rsvp/actions";
 import { googleCalendarLink } from "@/lib/email/calendar";
 import { safeCall } from "@/lib/core/safe-call";
+import { sameAnswer } from "@/lib/guests/reply-all";
+import { replyMessage, useReplies } from "./ReplyStore";
 
 /*
  * A household's reply to one celebration, right under it on the wedding
@@ -21,11 +23,6 @@ type State = "idle" | "saving" | "saved" | "failed";
 
 const TICK_WAIT = 900;
 
-function message(error: string): string {
-  if (error === "too many requests") return "A little too fast. Wait a minute, then tap again.";
-  if (error === "invalid token") return "This invitation link has been replaced. Open the newest one from the family.";
-  return "Not saved. Check your internet and tap again.";
-}
 
 export function EventReply({ token, event, members, couple, initial }: {
   token: string;
@@ -49,6 +46,22 @@ export function EventReply({ token, event, members, couple, initial }: {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef(0);
 
+  // answered from the reply sheet: show it here too
+  const store = useReplies();
+  const shared = store?.answers[event.id];
+  const [seen, setSeen] = useState(shared);
+  if (shared !== seen) {
+    setSeen(shared);
+    if (shared && !sameAnswer(shared, saved.status ? { status: saved.status, who: saved.who } : undefined)) {
+      if (timer.current) clearTimeout(timer.current);
+      setStatus(shared.status);
+      if (shared.status === "attending") setWho(shared.who);
+      setSaved({ status: shared.status, who: shared.status === "attending" ? shared.who : saved.who });
+      setState("saved");
+      setError(null);
+    }
+  }
+
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
   const save = async (next: Saved) => {
@@ -65,10 +78,11 @@ export function EventReply({ token, event, members, couple, initial }: {
     if (res.ok) {
       setSaved(next);
       setState("saved");
+      store?.setSaved(event.id, { status: next.status, who: next.status === "attending" ? next.who : [] });
       if (res.emailedTo) setEmailedTo(res.emailedTo);
     } else {
       setState("failed");
-      setError(message(res.error));
+      setError(replyMessage(res.error));
     }
   };
 

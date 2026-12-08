@@ -1,15 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { tally } from "@/lib/guests/reply-all";
+import { useReplies } from "./ReplyStore";
 
 /**
  * Shown when a household opens the site from their personal invitation:
- * greets them and keeps their RSVP one tap away while they look around.
+ * greets them and keeps their reply sheet one tap away while they look around.
  * Steps aside while the RSVP section itself is on screen, so the two
  * buttons never sit on top of each other.
  */
-export function InviteBar({ familyName, answered }: { familyName: string; answered: boolean }) {
+export function InviteBar({ familyName }: { familyName: string }) {
   const [hidden, setHidden] = useState(false);
+  const store = useReplies();
+  const t = store ? tally(store.events.map((e) => e.id), store.answers) : null;
+  const label = !t || t.open === t.total ? "Reply" : t.open ? `Your replies · ${t.total - t.open} of ${t.total}` : "Your replies";
+  const away = hidden || !!store?.open;
 
   useEffect(() => {
     // out of the way while they're replying (the celebrations) or on the RSVP section
@@ -27,12 +33,12 @@ export function InviteBar({ familyName, answered }: { familyName: string; answer
   return (
     <div
       data-testid="invite-bar"
-      inert={hidden}
+      inert={away}
       className="fixed inset-x-0 bottom-0 z-40 flex justify-center px-4 transition-all duration-300"
       style={{
         paddingBottom: "max(1rem, env(safe-area-inset-bottom))",
-        transform: hidden ? "translateY(120%)" : "none",
-        opacity: hidden ? 0 : 1,
+        transform: away ? "translateY(120%)" : "none",
+        opacity: away ? 0 : 1,
       }}
     >
       <div
@@ -48,13 +54,16 @@ export function InviteBar({ familyName, answered }: { familyName: string; answer
           Dear <strong>{familyName}</strong>
           <span className="hidden sm:inline">, you&apos;re invited</span>
         </span>
-        <a
-          href="#celebrations"
+        {/* opens the reply sheet: every celebration, attend all or none, in one place */}
+        <button
+          type="button"
+          onClick={() => store?.setOpen(true)}
           className="shrink-0 rounded-full px-5 py-2.5 text-xs uppercase tracking-[0.18em] transition-opacity hover:opacity-90"
           style={{ background: "var(--accent)", color: "var(--surface)" }}
+          data-testid="invite-bar-reply"
         >
-          {answered ? "Your replies" : "Reply"}
-        </a>
+          {label}
+        </button>
       </div>
     </div>
   );

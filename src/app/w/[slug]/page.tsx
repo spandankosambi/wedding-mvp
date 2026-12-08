@@ -26,10 +26,12 @@ import { wordingLines } from "@/lib/invitation/content";
 import { RsvpCta, type InvitedGuest } from "./sections/RsvpCta";
 import { InviteBar } from "./sections/InviteBar";
 import { getFamilyByToken } from "@/lib/guests/rsvp";
-import { fmtWeddingDate } from "@/lib/core/format";
+import { fmtEventDate, fmtEventTime, fmtWeddingDate } from "@/lib/core/format";
 import { galleryOf } from "@/lib/site/gallery";
 import { stateFor } from "@/lib/rishta/profiles";
 import { EventReply } from "./sections/EventReply";
+import { ReplyProvider } from "./sections/ReplyStore";
+import { OpenReplySheet, ReplySheet } from "./sections/ReplySheet";
 
 export const dynamic = "force-dynamic";
 
@@ -143,7 +145,7 @@ export default async function WeddingPage({
   const knowNo = wedding.know.length ? no() : "";
   const motion = wedding.decor.motion;
 
-  return (
+  const site = (
     <main data-theme={wedding.theme} data-motion={motion} className="themed flex-1">
       <ImageGuard />
       {/* arm scroll-fx before below-fold sections paint (no reveal flash);
@@ -158,6 +160,12 @@ export default async function WeddingPage({
       <Marquee items={[...shown.map((e) => e.name), fmtWeddingDate(wedding.weddingDate)]} />
       <Story theme={wedding.theme} story={wedding.story} no={storyNo} divider={wedding.decor.divider} />
       <EventTimeline theme={wedding.theme} events={shown} no={eventsNo} icons={wedding.decor.icons} names={sideNamesOf(wedding)}
+        lead={invite && shown.length > 1 ? (
+          <OpenReplySheet testId="celebrations-open-sheet" className="reveal mb-4 mt-8 min-h-[44px] rounded-full px-6 py-2.5 text-sm underline-offset-4"
+            style={{ border: "1px solid var(--accent)", color: "var(--accent)" }}>
+            Reply to all {shown.length} at once
+          </OpenReplySheet>
+        ) : undefined}
         replies={invite ? Object.fromEntries(shown.map((e) => [e.id, (
           <EventReply key={e.id} token={invite.token} couple={namesFor(wedding, side).couple} members={invite.members} initial={invite.replies.get(e.id) ?? null}
             event={{ id: e.id, name: e.name, startsAtISO: e.startsAt.toISOString(), timeZone: e.timeZone, venueName: e.venueName, address: e.address, mapUrl: e.mapUrl, durationMinutes: e.durationMinutes, dressCode: e.dressCode }} />
@@ -177,7 +185,20 @@ export default async function WeddingPage({
         <MadeWith className="mt-5" />
       </footer>
       {wedding.music && <MusicPlayer url={wedding.music.url} name={wedding.music.name} raised={!!invite} />}
-      {invite && <InviteBar familyName={invite.familyName} answered={invite.answered} />}
+      {invite && <InviteBar familyName={invite.familyName} />}
+      {invite && <ReplySheet />}
     </main>
   );
+  // a household's invitation: its replies shared by the celebrations, the sheet, the note and the bar
+  return invite ? (
+    <ReplyProvider token={invite.token} familyName={invite.familyName} members={invite.members} note={invite.note}
+      initial={Object.fromEntries(invite.replies)}
+      events={shown.map((e) => ({
+        id: e.id, name: e.name,
+        when: `${fmtEventDate(e.startsAt, e.timeZone)} · ${fmtEventTime(e.startsAt, e.timeZone)}`,
+        venue: e.venueName,
+      }))}>
+      {site}
+    </ReplyProvider>
+  ) : site;
 }

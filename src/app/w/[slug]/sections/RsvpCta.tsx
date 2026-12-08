@@ -2,6 +2,7 @@ import { fmtWeddingDate } from "@/lib/core/format";
 import type { RsvpPerson } from "@/lib/guests/contacts";
 import { ContactList } from "./ContactList";
 import { ReplyNote } from "./ReplyNote";
+import { OpenReplySheet } from "./ReplySheet";
 import { sharePath } from "@/lib/site/share";
 
 /** A household that arrived from its personal invitation. */
@@ -39,16 +40,16 @@ export function RsvpCta({
             >
               {invite.answered
                 ? "Thank you for replying. Plans change: you can change your answer under each celebration anytime."
-                : "Your family's names are already on the list. Tap Attending or Can't make it under each celebration above."}
+                : "Your family's names are already on the list. Reply to all celebrations at once, or under each one above."}
               {!invite.answered && deadline ? ` Kindly reply by ${fmtWeddingDate(deadline)}.` : ""}
             </p>
-            <a
-              href="#celebrations"
+            <OpenReplySheet
               className="rsvp-cta reveal"
               style={{ background: "var(--band-ink)", color: "var(--band-bg)", "--rd": "0.25s" } as React.CSSProperties}
+              testId="rsvp-open-sheet"
             >
-              {invite.answered ? "See your answers" : "Reply to each celebration"} <span aria-hidden>↑</span>
-            </a>
+              {invite.answered ? "See your answers" : "Reply to all celebrations"}
+            </OpenReplySheet>
             <ReplyNote token={invite.token} initial={invite.note} />
             {/* only on the household's own link, never the shared one */}
             {invite.rishtaHref && (
