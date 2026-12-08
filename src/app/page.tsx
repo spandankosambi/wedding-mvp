@@ -11,7 +11,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { GuestFeedback } from "@/components/GuestFeedback";
 
 const DESCRIPTION =
-  "A themed invitation site for each family, per-ceremony RSVP that lands in guests' calendars, a guest list that counts itself, and hotels and rooms sorted. Free while we're in pilot.";
+  "A themed invitation site for each family, replies to every celebration right on the invitation, a guest list you can photograph in, cards to print in English, Gujarati or Hindi, and hotels and rooms sorted. Free while we're in pilot.";
 export const metadata = {
   title: { absolute: `${BRAND} — ${BRAND_TAGLINE}` },
   description: DESCRIPTION,
@@ -32,26 +32,29 @@ const DAYS: { label: string; from: number; to: number }[] = [
 
 const LIVE: [string, string][] = [
   ["An invitation site in six looks", "Names, parents, your story, every ceremony with its venue, dress code and time. Change the look in April and every page follows."],
-  ["Two families, two sites", "The bride's side and the groom's side each get their own invitation, guest list and celebrations, with the common ones shared."],
-  ["RSVP per ceremony", "Guests answer each celebration on its own, with who's coming, from one private link and no account. They can change it later."],
-  ["Straight into their calendar", "Every yes sends a calendar invitation with the venue and map. One tap on Yes and it's in their phone, with a reminder the day before."],
-  ["Invitations from your phone", "Send each family their link on WhatsApp in one tap, or by email under your names. You see who was sent what, and when."],
+  ["Two families, two sites", "Each family gets its own invitation, guest list and celebrations, with the common ones shared, and each is called by its child's name, never bride or groom."],
+  ["Replies right on the invitation", "Under each celebration, Attending or Can't make it, saved with one tap. Or all of them at once from the reply sheet. Their names are already ticked."],
+  ["Straight into their calendar", "Every yes sends a calendar invitation with the venue and map, and one tap adds every celebration they're coming to."],
+  ["Know the moment anyone replies", "A bell shows each new reply and every change, marked New or Updated on the guest list, for each of you separately. Notes from guests in one place."],
+  ["Invitations from your phone", "Send each family their link on WhatsApp in one tap, or by email under your names. On Android, pick their number straight from your contacts."],
+  ["A guest list that counts itself", "Upload a spreadsheet, start from our template, or photograph the handwritten list, up to five pages at once. Families, sides, who hasn't answered, plates per event."],
+  ["Cards in English, Gujarati or Hindi", "The same design as your site, ready for the printer or the home printer: a card, a card per event or a folded card, with a matching cut-and-fold envelope and a QR code."],
+  ["Plan it together", "Tasks and meeting notes shared by both families, with a space of your own for each side. What's overdue, what's this week, and how many days are left."],
   ["Hotels and rooms, sorted", "Pick a hotel and room for every out-of-town guest, see each hotel room by room, and send every family their stay details and map."],
-  ["A guest list that counts itself", "Upload a spreadsheet, start from our template, or photograph the handwritten one. Families, sides, who hasn't answered, plates per event."],
-  ["Print-ready cards", "The same design as your site, laid out as a card for the printer, so the paper invitation and the link match."],
-  ["Private by default", "Each family's link is their own. Anyone without it sees only your names and the date, never the venues or the guest list."],
+  ["Helpers with the right keys", "Invite the family to help. Each person sees only what you give them: one family's list or both, the site, the printing, or just a look."],
+  ["Private by default", "Each household's link is their own. Anyone without it sees only your names and the date. A card's QR code can't open or change anyone else's reply."],
 ];
 
 const ROADMAP: { when: string; items: [string, string][] }[] = [
   {
-    when: "December",
+    when: "Next",
     items: [
       ["WhatsApp reminders, on their own", "Invites and gentle nudges sent for you from a WhatsApp Business number, alongside the email you already have."],
       ["Itineraries, 24 hours before", "Each guest gets their hotel, check-in and pickup on WhatsApp and email the day before they land. Nobody asks you where to go."],
     ],
   },
   {
-    when: "January",
+    when: "After that",
     items: [
       ["ID collection, done properly", "Hotels need government IDs at check-in. Guests upload once; stored encrypted, deleted on a schedule, in line with the DPDP Act."],
       ["Cars and buses, live", "Guests see where their pickup is. Drivers run a lightweight web app; each vehicle is tied to a route and the families on it."],
@@ -83,10 +86,10 @@ export default function Home() {
                 Five days.<br />Three hundred guests.<br />One link.
               </h1>
               <p className="hero-sub">
-                {BRAND} is the Indian wedding, run from a link: a themed invitation site
-                for each family, an RSVP for every ceremony that drops into guests&apos;
-                calendars, a guest list that counts itself, and every hotel room sorted.
-                Live in two minutes.
+                {`${BRAND} is the Indian wedding, run from a link: `}a themed invitation site
+                for each family, replies to every celebration right on the invitation, a guest
+                list you can photograph in, cards in English, Gujarati or Hindi, and every hotel
+                room sorted. Live in two minutes.
               </p>
               <div className="hero-ctas">
                 <Link href="/start" className="cta">Create your site</Link>
@@ -109,16 +112,18 @@ export default function Home() {
         <section id="guests" data-sweep="neel-chhapa" className="sec">
           <div className="wrap grid items-center gap-12 md:grid-cols-2 md:gap-16">
             <div>
-              <h2 className="font-display h2">Half a minute, on a phone, with no password.</h2>
+              <h2 className="font-display h2">One tap, on a phone, with no password.</h2>
               <p className="lede">
-                This is the real form, and it works. A guest picks the celebrations they can
-                make and says how many are coming. Each yes arrives in their inbox as a
-                calendar invitation, and plans change, so the same link edits the answer later.
+                Try it: this is how a family replies on their own invitation. Their names are
+                already there. They tap Attending or Can&apos;t make it under each celebration,
+                or answer everything at once, and each tap is saved. Plans change, so the same
+                link changes the answer later.
               </p>
               <p className="lede">
-                Every reply lands on your dashboard as it happens: who is coming, who
-                hasn&apos;t answered, and the plates per event for the caterer. Out-of-town
-                guests see where they&apos;re staying, room number and map included.
+                Every yes can go straight into their calendar, all the celebrations in one go.
+                On your side, the bell rings with each new reply and each change, and the
+                plates per event add up for the caterer. Out-of-town guests see where
+                they&apos;re staying, room number and map included.
               </p>
             </div>
             <RsvpDemo />
@@ -131,10 +136,11 @@ export default function Home() {
             <div className="max-w-2xl">
               <h2 className="font-display h2">The guest list is the hard part. So that&apos;s the product.</h2>
               <p className="lede">
-                Bring the list you already have, in a spreadsheet, our template, or a photo of
-                the one your mother wrote. We read it, ask about anything unclear, and never
-                add the same family twice. Send every family their link on WhatsApp or email,
-                then watch the replies, the rooms and the plates add up on their own.
+                Bring the list you already have, in a spreadsheet, our template, or photos of
+                the pages your mother wrote. We read it, you check it, and the same family is
+                never added twice. Send every family their link on WhatsApp or email, then watch
+                the replies, the rooms and the plates add up on their own, with each new reply
+                and each change marked so nobody has to ask what moved.
               </p>
             </div>
             <div className="mt-12"><OpsBoard /></div>
@@ -182,12 +188,13 @@ export default function Home() {
         <section id="roadmap" data-sweep="gulaab-rococo" className="sec">
           <div className="wrap">
             <div className="max-w-2xl">
-              <h2 className="font-display h2">From the Roka to the Vidaai, by the winter.</h2>
+              <h2 className="font-display h2">From the Roka to the Vidaai, one piece at a time.</h2>
               <p className="lede">
-                The invitation, the guest list, calendar invites, print cards and hotel rooms
-                are live today. The rest of running a wedding, IDs, pickups and the day-before
-                itinerary, ships in the order a wedding needs it. We are building it for our
-                own, so the dates are real.
+                Live today: the invitation, replies on the site, the guest list, calendar
+                invites, cards in three languages, hotel rooms and a shared plan. The rest of
+                running a wedding, reminders, pickups and the day-before itinerary, comes next,
+                in the order a wedding needs it. We&apos;re building it for our own wedding, so
+                every piece is tried on a real one first.
               </p>
             </div>
             <div className="roadmap">

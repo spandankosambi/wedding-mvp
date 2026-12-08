@@ -1,122 +1,109 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-/* The other half of the product, and the half a couple never sees: what lands
-   on a guest's phone. Real controls, no account, no save — the numbers move so
-   a visitor feels how little they are asking of their guests. */
+/* The other half of the product, and the half a couple never sees: how a
+   family replies on its own invitation. Real controls, no account, no save,
+   and the same steps as the real thing: answer all at once or each
+   celebration on its own, the family's names already ticked, every tap saved,
+   then every yes into the calendar in one go. */
 
-const RITES = ["Mehendi", "Sangeet", "Pheras"] as const;
-type Rite = (typeof RITES)[number];
+const RITES = [
+  { name: "Mehendi", when: "Wed, 18 Nov · 4:00 pm" },
+  { name: "Sangeet", when: "Thu, 19 Nov · 7:00 pm" },
+  { name: "Pheras", when: "Fri, 20 Nov · 10:00 am" },
+] as const;
+type Rite = (typeof RITES)[number]["name"];
 type Answer = "yes" | "no" | null;
+const FAMILY = ["Raj", "Meena", "Dadi"];
+const EMPTY: Record<Rite, Answer> = { Mehendi: null, Sangeet: null, Pheras: null };
 
 export function RsvpDemo() {
-  const [answers, setAnswers] = useState<Record<Rite, Answer>>({ Mehendi: null, Sangeet: null, Pheras: null });
-  const [heads, setHeads] = useState<Record<Rite, number>>({ Mehendi: 2, Sangeet: 2, Pheras: 2 });
-  const [sent, setSent] = useState(false);
+  const [answers, setAnswers] = useState<Record<Rite, Answer>>(EMPTY);
+  const [who, setWho] = useState<Record<Rite, string[]>>({ Mehendi: FAMILY, Sangeet: FAMILY, Pheras: FAMILY });
+  const [saved, setSaved] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const answered = RITES.filter((r) => answers[r] !== null).length;
-  const coming = RITES.filter((r) => answers[r] === "yes");
-  const total = coming.reduce((n, r) => Math.max(n, heads[r]), 0);
+  // the real one saves on every tap: show the same small "Saved"
+  const flash = () => {
+    setSaved(true);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setSaved(false), 1400);
+  };
+  const answer = (r: Rite, a: Answer) => { setAnswers((x) => ({ ...x, [r]: a })); flash(); };
+  const all = (a: Answer) => { setAnswers({ Mehendi: a, Sangeet: a, Pheras: a }); flash(); };
+  const tick = (r: Rite, name: string) => {
+    setWho((w) => ({ ...w, [r]: w[r].includes(name) ? w[r].filter((n) => n !== name) : [...w[r], name] }));
+    flash();
+  };
 
-  if (sent) {
-    return (
-      <div className="card-mount p-10 text-center">
-        <p className="kicker">Sent</p>
-        <p className="font-display mt-4 text-3xl tracking-tight md:text-4xl">
-          {coming.length ? `See you at the ${coming[0]}!` : "We'll miss you."}
-        </p>
-        <p className="mt-4 text-sm leading-relaxed" style={{ color: "var(--ink-soft)" }}>
-          {coming.length
-            ? `${total} ${total === 1 ? "seat" : "seats"} held across ${coming.length} ${coming.length === 1 ? "celebration" : "celebrations"}. The family's dashboard just moved.`
-            : "Declined for everything — the family sees that instantly, and nobody has to chase you."}
-        </p>
-        {coming.length > 0 && (
-          <div className="mx-auto mt-6 max-w-xs text-left text-sm" style={{ border: "1px solid var(--hairline)", padding: "0.9rem 1rem" }} data-testid="demo-calendar">
-            <p className="kicker" style={{ letterSpacing: "0.16em" }}>Add to your calendar</p>
-            <ul className="mt-2 space-y-1">
-              {coming.map((r) => (
-                <li key={r} className="flex items-center justify-between gap-3">
-                  <span>{r}</span>
-                  <span className="text-xs" style={{ color: "var(--accent)" }}>Invitation sent ✓</span>
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs" style={{ color: "var(--ink-soft)" }}>One tap on Yes in the email and it&apos;s in their calendar.</p>
-          </div>
-        )}
-        <button
-          type="button"
-          onClick={() => { setAnswers({ Mehendi: null, Sangeet: null, Pheras: null }); setSent(false); }}
-          className="cta-ghost mt-8"
-        >
-          Try it again
-        </button>
-      </div>
-    );
-  }
+  const answered = RITES.filter((r) => answers[r.name] !== null).length;
+  const coming = RITES.filter((r) => answers[r.name] === "yes").length;
+  const allYes = coming === RITES.length;
+  const allNo = RITES.every((r) => answers[r.name] === "no");
 
   return (
-    <div className="card-mount p-7 md:p-9">
+    <div className="card-mount p-6 md:p-9" data-testid="rsvp-demo">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="kicker">Dear Kapoor family</p>
-        <p className="text-xs tabular-nums" style={{ color: "var(--ink-soft)" }}>{answered} of 3 answered</p>
+        <p className="text-xs tabular-nums" style={{ color: "var(--ink-soft)" }} aria-live="polite">
+          {saved ? "Saved" : `${answered} of ${RITES.length} answered`}
+        </p>
       </div>
 
-      <ul className="mt-6 space-y-5">
-        {RITES.map((r) => (
-          <li key={r} className="pb-5" style={{ borderBottom: "1px solid var(--hairline)" }}>
+      <div className="mt-5 grid grid-cols-2 gap-2">
+        <button type="button" className="demo-choice" data-kind="yes" aria-pressed={allYes} onClick={() => all("yes")}>
+          {allYes ? "✓ Attending all" : "We'll attend all"}
+        </button>
+        <button type="button" className="demo-choice" data-kind="no" aria-pressed={allNo} onClick={() => all("no")}>
+          Can&apos;t make any
+        </button>
+      </div>
+
+      <ul className="mt-4">
+        {RITES.map(({ name: r, when }) => (
+          <li key={r} className="py-4" style={{ borderTop: "1px solid var(--hairline)" }}>
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <span className="font-display text-2xl">{r}</span>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  className="demo-choice"
-                  data-kind="yes"
-                  aria-pressed={answers[r] === "yes"}
-                  onClick={() => setAnswers((a) => ({ ...a, [r]: "yes" }))}
-                >
+              <div>
+                <span className="font-display text-2xl">{r}</span>
+                <span className="block text-xs" style={{ color: "var(--ink-soft)" }}>{when}</span>
+              </div>
+              <div className="flex items-center gap-2" role="group" aria-label={`Reply for ${r}`}>
+                <button type="button" className="demo-choice" data-kind="yes" aria-pressed={answers[r] === "yes"} onClick={() => answer(r, "yes")}>
                   Attending
                 </button>
-                <button
-                  type="button"
-                  className="demo-choice"
-                  data-kind="no"
-                  aria-pressed={answers[r] === "no"}
-                  onClick={() => setAnswers((a) => ({ ...a, [r]: "no" }))}
-                >
+                <button type="button" className="demo-choice" data-kind="no" aria-pressed={answers[r] === "no"} onClick={() => answer(r, "no")}>
                   Can&apos;t make it
                 </button>
               </div>
             </div>
 
             {answers[r] === "yes" && (
-              <div className="mt-3 flex items-center gap-4">
-                <span className="text-xs" style={{ color: "var(--ink-soft)" }}>How many of you?</span>
-                <div className="flex items-center gap-3 rounded-full px-3 py-1" style={{ border: "1px solid var(--hairline)" }}>
-                  <button type="button" aria-label={`Fewer guests for ${r}`} style={{ color: "var(--accent-2)" }}
-                    onClick={() => setHeads((h) => ({ ...h, [r]: Math.max(1, h[r] - 1) }))}>−</button>
-                  <span className="min-w-6 text-center text-sm tabular-nums">{heads[r]}</span>
-                  <button type="button" aria-label={`More guests for ${r}`} style={{ color: "var(--accent-2)" }}
-                    onClick={() => setHeads((h) => ({ ...h, [r]: Math.min(9, h[r] + 1) }))}>+</button>
-                </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="mr-1 text-xs" style={{ color: "var(--ink-soft)" }}>Who&apos;s coming</span>
+                {FAMILY.map((n) => {
+                  const on = who[r].includes(n);
+                  return (
+                    <button key={n} type="button" aria-pressed={on} onClick={() => tick(r, n)} className="rounded-full px-3 py-1 text-xs"
+                      style={on ? { background: "var(--accent)", color: "var(--surface)", border: "1px solid var(--accent)" } : { border: "1px solid var(--hairline)", color: "var(--ink-soft)" }}>
+                      {on ? "✓ " : "+ "}{n}
+                    </button>
+                  );
+                })}
               </div>
             )}
           </li>
         ))}
       </ul>
 
-      <button
-        type="button"
-        disabled={answered === 0}
-        onClick={() => setSent(true)}
-        className="mt-7 w-full px-8 py-4 text-xs uppercase tracking-[0.2em] transition-opacity disabled:opacity-40"
-        style={{ background: "var(--accent)", color: "var(--surface)" }}
-      >
-        Send RSVP
-      </button>
-      <p className="mt-3 text-center text-xs" style={{ color: "var(--ink-soft)" }}>
-        A demo — nothing is saved. Your guests see exactly this.
+      {coming > 0 && (
+        <div className="mt-2 flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm" style={{ border: "1px solid var(--hairline)" }} data-testid="demo-calendar">
+          <span>Add {coming === 1 ? "it" : coming === 2 ? "both" : `all ${coming}`} to your calendar</span>
+          <span className="text-xs" style={{ color: "var(--accent)" }}>One tap ✓</span>
+        </div>
+      )}
+      <p className="mt-4 text-center text-xs" style={{ color: "var(--ink-soft)" }}>
+        A demo: nothing is saved. Your guests see this on their own invitation.
       </p>
     </div>
   );

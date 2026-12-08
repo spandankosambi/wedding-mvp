@@ -37,7 +37,7 @@ export function SiteHeader() {
 
   return (
     <header className="nav" data-stuck={stuck}>
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:gap-4 sm:px-6 sm:py-4">
         <Link href="/" className="inline-flex items-center" style={{ color: "var(--ink)" }} aria-label={`${BRAND} home`}>
           <BrandLogo height={34} label={BRAND} />
         </Link>
@@ -48,9 +48,13 @@ export function SiteHeader() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-3">
-          <Link href="/signin" className="nav-link hidden sm:inline">Sign in</Link>
-          <Link href="/start" className="cta">Create your site</Link>
+        {/* Sign in on every screen, phones included; on a phone the button says less to make room */}
+        <div className="flex shrink-0 items-center gap-4 sm:gap-5">
+          <Link href="/signin" className="nav-link nav-signin">Sign in</Link>
+          <Link href="/start" className="cta cta-nav" aria-label="Create your site">
+            <span className="sm:hidden" aria-hidden>Create site</span>
+            <span className="hidden sm:inline" aria-hidden>Create your site</span>
+          </Link>
         </div>
       </div>
       <span ref={bar} className="scroll-progress w-full" aria-hidden />

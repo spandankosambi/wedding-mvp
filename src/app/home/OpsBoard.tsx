@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 
 /* The family's side of the product, as it actually looks: the guest list's
    Families view (RSVP per celebration, rooms, what was sent), with replies
-   landing while you watch. Scripted, not random, so
+   landing while you watch: the bell counts them, and each is tagged New, or
+   Updated when a family changes its answer. Scripted, not random, so
    the numbers it ends on are the numbers in the copy beside it. It runs once,
    only when on screen. */
 
@@ -13,6 +14,8 @@ type Row = {
   /** shown Travel & Stay, and their room if they have one */
   stay: string | null;
   sent: string;
+  /** what the bell says about this family: a first reply, or a change */
+  tag?: "new" | "updated";
 };
 
 const START: Row[] = [
@@ -29,6 +32,8 @@ const START: Row[] = [
 const RITES = [["Sangeet", "sangeet"], ["Pheras", "pheras"], ["Reception", "reception"]] as const;
 
 const ORDER = [4, 3, 6, 7, 5]; // the order replies land, for pacing
+/** then one family changes its answer: Kapoor parivar can now make the Pheras too */
+const CHANGE = { idx: 1, pheras: 6 };
 
 export function OpsBoard() {
   const [rows, setRows] = useState<Row[]>(START);
@@ -46,13 +51,20 @@ export function OpsBoard() {
       const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
       ORDER.forEach((idx, k) => {
         setTimeout(() => {
-          setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, replied: true } : r)));
+          setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, replied: true, tag: "new" } : r)));
           if (!reduced) {
             setFlash(idx);
             setTimeout(() => setFlash((f) => (f === idx ? null : f)), 900);
           }
         }, reduced ? 0 : 1200 + k * 1500);
       });
+      setTimeout(() => {
+        setRows((rs) => rs.map((r, i) => (i === CHANGE.idx ? { ...r, pheras: CHANGE.pheras, tag: "updated" } : r)));
+        if (!reduced) {
+          setFlash(CHANGE.idx);
+          setTimeout(() => setFlash((f) => (f === CHANGE.idx ? null : f)), 900);
+        }
+      }, reduced ? 0 : 1200 + ORDER.length * 1500);
     }, { threshold: 0.4 });
     io.observe(el);
     return () => io.disconnect();
@@ -62,6 +74,7 @@ export function OpsBoard() {
   const sum = (k: "sangeet" | "pheras" | "reception" | "heads") => replied.reduce((n, r) => n + r[k], 0);
   const veg = replied.filter((r) => r.veg).reduce((n, r) => n + r.heads, 0);
   const pending = rows.length - replied.length;
+  const unread = rows.filter((r) => r.tag).length;
 
   return (
     <div ref={ref} className="portal-panel board">
@@ -70,7 +83,13 @@ export function OpsBoard() {
           <p className="portal-eyebrow">Ananya weds Arjun · Guest list</p>
           <p className="board-title">{rows.length} families · {pending ? `${pending} still to answer` : "everyone has answered"}</p>
         </div>
-        <span className="portal-badge">{pending ? "Replies arriving" : "Up to date"}</span>
+        <span className="board-bell" aria-label={`${unread} new or updated`} title="New and changed replies">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M6 9a6 6 0 1 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9Z" />
+            <path d="M10 19a2 2 0 0 0 4 0" />
+          </svg>
+          {unread > 0 && <span className="reply-bell-count">{unread}</span>}
+        </span>
       </div>
 
       <div className="board-stats">
@@ -84,6 +103,7 @@ export function OpsBoard() {
         <span data-on="true">Families · {rows.length}</span>
         <span>Guests · {rows.reduce((n, r) => n + r.heads, 0)}</span>
         <span>Hotels &amp; rooms</span>
+        <span>Notes · 2</span>
       </div>
 
       <div className="board-scroll">
@@ -100,7 +120,10 @@ export function OpsBoard() {
           {rows.map((r, i) => (
             <tr key={r.family} data-flash={flash === i}>
               <td>
-                <p className="font-medium">{r.family}</p>
+                <p className="font-medium">
+                  {r.family}
+                  {r.tag && <span className="reply-pill ml-2 align-middle" data-tag={r.tag}>{r.tag === "new" ? "New" : "Updated"}</span>}
+                </p>
                 <p className="text-xs" style={{ color: "#8a857d" }}>{r.heads} guests</p>
               </td>
               <td>

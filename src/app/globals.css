@@ -646,6 +646,11 @@ html.fx .rule-grow.is-in::before { transform: scaleX(1); }
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
 }
 .cta:hover { transform: translateY(-2px); box-shadow: 0 14px 28px -16px var(--accent); }
+/* the header's pair on a phone: Sign in as a word, a tighter button beside it */
+.nav-signin { font-size: 0.875rem; color: var(--ink); white-space: nowrap; padding-block: 0.5rem; }
+@media (max-width: 639px) {
+  .cta-nav { padding: 0.8em 1.05em; letter-spacing: 0.14em; white-space: nowrap; }
+}
 .cta-ghost {
   display: inline-flex;
   align-items: center;
@@ -1179,6 +1184,7 @@ html.fx .rule-grow.is-in::before { transform: scaleX(1); }
 .board { color: #272624; text-align: left; }
 .board-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.25rem 1rem; }
 .board-title { margin-top: 0.3rem; font-size: 1.05rem; font-weight: 650; letter-spacing: -0.02em; }
+.board-bell { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 2.3rem; height: 2.3rem; border: 1px solid #e0dcd5; border-radius: 0.5rem; color: #625c54; }
 .board-stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid #ece9e3; border-bottom: 1px solid #ece9e3; }
 .board-stat { display: flex; flex-direction: column; gap: 0.4rem; padding: 1rem 1.25rem; }
 .board-stat + .board-stat { border-left: 1px solid #ece9e3; }
