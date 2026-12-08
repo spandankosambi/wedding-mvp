@@ -47,6 +47,10 @@ a.portal-nav-brand:hover { color: #7a5f2f; }
 .portal-nav-people + .reply-bell { margin-left: 0; }
 .reply-bell + .portal-nav-form { margin-left: 0; }
 
+/* "Contacts" beside a guest's phone (Android's contact picker) */
+.contact-pick { display: inline-flex; flex: none; align-items: center; gap: 0.3rem; min-height: 2.1rem; border: 1px solid #dedad2; border-radius: 0.5rem; background: #fff; padding: 0 0.6rem; font-size: 0.8rem; font-weight: 500; color: #3d3a35; cursor: pointer; }
+.contact-pick:hover { border-color: #bdb6ac; background: #faf9f7; }
+
 /* ---- the reply bell (top bar) and the New / Updated tags ---- */
 .reply-bell { position: relative; flex: none; }
 .reply-bell-button { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.3rem; height: 2.3rem; border-radius: 0.5rem; color: #625c54; cursor: pointer; }

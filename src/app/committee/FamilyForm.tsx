@@ -6,6 +6,7 @@ import { upsertFamilyAction, deleteFamilyAction } from "./actions";
 import { invitesAll } from "@/lib/guests/travel";
 import { eventForSide, type Side } from "@/lib/site/sides";
 import { safeCall } from "@/lib/core/safe-call";
+import { ContactPickButton, useContactPicker, useIsApplePhone } from "./ContactPick";
 
 export type FamilyDraft = {
   familyId?: string;
@@ -67,6 +68,9 @@ export function FamilyForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
   // contact rows opened by hand (the primary's, and any with details, always show)
   const [openContact, setOpenContact] = useState<Set<number>>(new Set());
+  // fill a guest from the phone's contacts: Android's picker, or Safari's AutoFill on an iPhone
+  const canPick = useContactPicker();
+  const applePhone = useIsApplePhone();
   const toggleContact = (i: number) =>
     setOpenContact((o) => { const n = new Set(o); if (n.has(i)) n.delete(i); else n.add(i); return n; });
 
@@ -157,6 +161,7 @@ export function FamilyForm({
               value={form.name}
               onChange={(e) => set("name", e.target.value)}
               placeholder="Sharma Family"
+              autoComplete="off"
               className="portal-input mt-1"
             />
           </label>
@@ -180,11 +185,14 @@ export function FamilyForm({
                 value={form.relation}
                 onChange={(e) => set("relation", e.target.value)}
                 placeholder="Mama's family"
+                autoComplete="off"
                 className="portal-input mt-1"
               />
             </label>
           </div>
 
+          {/* a form only so Safari offers AutoFill Contact on these boxes; nothing submits it */}
+          <form onSubmit={(e) => e.preventDefault()} autoComplete="on">
           <fieldset>
             <div className="flex items-baseline justify-between gap-3">
               <legend className="text-xs font-medium uppercase tracking-wide text-neutral-500">
@@ -192,6 +200,11 @@ export function FamilyForm({
               </legend>
               <span className="text-xs text-neutral-400">★ primary adult gets the invite</span>
             </div>
+            {applePhone && !canPick && (
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-500" data-testid="autofill-hint">
+                To fill a guest from your Contacts: tap their name, then <strong>AutoFill Contact</strong> above the keyboard and <strong>Other Contact</strong>.
+              </p>
+            )}
             <ul className="mt-2 divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-200 bg-white">
               {form.members.map((m, i) => {
                 const showContact = m.isPrimary || openContact.has(i) || !!m.email || !!m.phone;
@@ -204,6 +217,7 @@ export function FamilyForm({
                         value={m.fullName}
                         onChange={(e) => setMember(i, { fullName: e.target.value })}
                         placeholder={`Guest ${i + 1} — full name`}
+                        autoComplete={`section-guest${i} name`}
                         autoFocus={!!focusGuestId && m.id === focusGuestId}
                         aria-label={`Guest ${i + 1} name`}
                         className="portal-input"
@@ -266,6 +280,7 @@ export function FamilyForm({
                           value={m.email}
                           onChange={(e) => setMember(i, { email: e.target.value })}
                           placeholder="Email"
+                          autoComplete={`section-guest${i} email`}
                           aria-label={`Guest ${i + 1} email`}
                           className="portal-input"
                           style={{ ...COMPACT, flex: "1 1 12rem", minWidth: 0 }}
@@ -277,10 +292,18 @@ export function FamilyForm({
                           onChange={(e) => setMember(i, { phone: e.target.value })}
                           placeholder="Phone / WhatsApp"
                           maxLength={30}
+                          autoComplete={`section-guest${i} tel`}
                           aria-label={`Guest ${i + 1} phone`}
                           className="portal-input"
                           style={{ ...COMPACT, flex: "1 1 9rem", minWidth: 0 }}
                         />
+                        {canPick && (
+                          <ContactPickButton
+                            guest={m.fullName.trim() || `guest ${i + 1}`}
+                            // the number always; the name and email only where still empty
+                            onPick={(g) => setMember(i, { phone: g.phone, fullName: m.fullName.trim() ? m.fullName : g.name, email: m.email.trim() ? m.email : g.email })}
+                          />
+                        )}
                       </div>
                     )}
                   </li>
@@ -295,6 +318,7 @@ export function FamilyForm({
               + add another guest
             </button>
           </fieldset>
+          </form>
 
           <fieldset>
             <legend className="text-xs font-medium uppercase tracking-wide text-neutral-500">Invited to</legend>
