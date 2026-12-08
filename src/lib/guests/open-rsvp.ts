@@ -6,6 +6,7 @@ import { weddings, events, families, guests, eventInvites, rsvps } from "@/db/sc
 import { generateInviteToken, tokenExpiry } from "@/lib/auth/tokens";
 import { attendeesFromCount } from "@/lib/guests/household";
 import { syncHousehold } from "@/lib/guests/primary";
+import { logReplyChanges } from "@/lib/guests/reply-changes";
 import { rateLimit } from "@/lib/auth/ratelimit";
 import { normalizePhone } from "@/lib/site/slug";
 import { DIET_OPTIONS } from "@/lib/site/presets";
@@ -137,6 +138,9 @@ export async function submitOpenRsvp(input: unknown, clientKey = "local"): Promi
       guestIds: r.status === "declined" ? [] : attendeesFromCount(headcount, memberIds), note: d.note || null,
     };
   }));
+
+  // a new household: every answer shows as new to the couple and committee
+  await logReplyChanges(new Map(), [family.id], null);
 
   const attendingIds = d.responses.filter((r) => r.status === "attending").map((r) => r.eventId);
   const attending = attendingIds.length

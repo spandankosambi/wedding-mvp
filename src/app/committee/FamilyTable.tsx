@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { sendInvitesAction, bulkFamilyRsvpAction, resolvePossibleMatchAction } from "./actions";
 import { useTravelToggle } from "./travel";
@@ -14,6 +14,7 @@ import { EditIcon, IconButton, MailIcon, RsvpIcon, WhatsAppIcon } from "@/compon
 
 import type { StaySent } from "@/db/schema";
 import { safeCall } from "@/lib/core/safe-call";
+import { ReplyTag, type ReplyTagInfo } from "./ReplyTag";
 export type Row = {
   id: string;
   name: string;
@@ -52,10 +53,13 @@ export function FamilyTable({
   family,
   importHref,
   readOnly = false,
+  replyTags = {},
 }: {
   weddingId: string;
   family: "bride" | "groom";
   importHref: string;
+  /** households with a reply this person hasn't seen yet: New or Updated */
+  replyTags?: Record<string, ReplyTagInfo>;
   /** view-only access: look, search and filter, but change nothing */
   readOnly?: boolean;
   events: { id: string; name: string; side: Side }[];
@@ -74,6 +78,7 @@ export function FamilyTable({
   const [query, setQuery] = useState("");
   const [waitingOnly, setWaitingOnly] = useState(false);
   const [lookOnly, setLookOnly] = useState(false);
+  const [changedOnly, setChangedOnly] = useState(false);
   const bar = useBarHeight<HTMLDivElement>();
   const phone = useIsPhone();
 
@@ -140,11 +145,19 @@ export function FamilyTable({
   // find a family by its name, relation, anyone in it, or a phone or email
   const waiting = rows.filter((r) => Object.keys(r.rsvpByEvent).length === 0);
   const needsLook = rows.filter((r) => r.possibleMatch);
+  const changed = rows.filter((r) => replyTags[r.id]);
+  // opened from the bell (…#family-<id>): the list draws after the page, so bring it into view once it's there
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id.startsWith("family-")) return;
+    requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "center" }));
+  }, [phone]);
   const q = query.trim().toLowerCase();
   const digits = q.replace(/\s/g, "");
   const shown = rows.filter((r) => {
     if (waitingOnly && Object.keys(r.rsvpByEvent).length > 0) return false;
     if (lookOnly && !r.possibleMatch) return false;
+    if (changedOnly && !replyTags[r.id]) return false;
     if (!q) return true;
     return r.name.toLowerCase().includes(q) || (r.relation ?? "").toLowerCase().includes(q)
       || r.email.toLowerCase().includes(q) || (r.phone ?? "").replace(/\s/g, "").includes(digits)
@@ -160,6 +173,7 @@ export function FamilyTable({
       {r.diet && <span className="ml-1 rounded border border-neutral-200 px-1.5 py-0.5">{r.diet}</span>}
     </p>
   );
+  const replyTag = (r: Row) => replyTags[r.id] && <ReplyTag weddingId={weddingId} familyId={r.id} info={replyTags[r.id]} />;
   /** "4 coming to Sangeet, Pheras. Can't make Haldi." */
   const replySummary = (r: Row) => {
     const answered = events.filter((e) => r.rsvpByEvent[e.id]);
@@ -317,6 +331,7 @@ export function FamilyTable({
   const empty = rows.length === 0
     ? readOnly ? <>No families yet.</> : <>No families yet — add the first one, or <a href={importHref} className="portal-link">import a spreadsheet</a>.</>
     : lookOnly && !q ? <>Nothing needs a look right now.</>
+    : changedOnly && !q ? <>You&apos;re all caught up.</>
     : waitingOnly && !q ? <>Everyone has answered. 🎉</> : <>No family matches that search.</>;
 
   return (
@@ -350,6 +365,18 @@ export function FamilyTable({
             className={lookOnly ? "portal-button" : "portal-button-secondary"}
           >
             Needs a look · {needsLook.length}
+          </button>
+        )}
+        {changed.length > 0 && (
+          <button
+            type="button"
+            aria-pressed={changedOnly}
+            onClick={() => setChangedOnly((v) => !v)}
+            title="Households that replied or changed a reply since you last looked"
+            className={changedOnly ? "portal-button" : "portal-button-secondary"}
+            data-testid="changed-filter"
+          >
+            New &amp; updated · {changed.length}
           </button>
         )}
         <div className="mx-1 hidden h-6 w-px bg-neutral-200 sm:block" />
@@ -399,7 +426,7 @@ export function FamilyTable({
         <p className="text-xs font-medium text-neutral-500" aria-live="polite">
           {pending ? "Sending…" : flash ?? (ids.length
             ? `${ids.length} household${ids.length === 1 ? "" : "s"} selected`
-            : q || waitingOnly || lookOnly ? `${shown.length} of ${rows.length} families` : readOnly ? "View only" : "Select households to email")}
+            : q || waitingOnly || lookOnly || changedOnly ? `${shown.length} of ${rows.length} families` : readOnly ? "View only" : "Select households to email")}
         </p>
       </div>
 
@@ -418,7 +445,7 @@ export function FamilyTable({
             </label>
           )}
           {shown.map((r) => (
-            <article key={r.id} className="portal-panel guest-card" aria-label={r.name}>
+            <article key={r.id} id={`family-${r.id}`} className="portal-panel guest-card reply-target" aria-label={r.name}>
               <div className="flex items-start gap-3">
                 <input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} className="mt-1" />
                 <div className="min-w-0 flex-1">
@@ -427,6 +454,7 @@ export function FamilyTable({
                     <p className="whitespace-nowrap text-xs text-neutral-500">{r.members.length} {r.members.length === 1 ? "guest" : "guests"}</p>
                   </div>
                   {tags(r)}
+                  {replyTag(r)}
                   {lookNotice(r)}
                   <div className="mt-2 text-neutral-600">{contact(r)}</div>
                   <div className="mt-3">{chips(r)}</div>
@@ -467,7 +495,7 @@ export function FamilyTable({
           <tbody>
             {shown.map((r) => (
               <Fragment key={r.id}>
-              <tr>
+              <tr id={`family-${r.id}`} className="reply-target">
                 <td>
                   <input type="checkbox" aria-label={`Select ${r.name}`} checked={selected.has(r.id)} onChange={() => toggle(r.id)} />
                 </td>
@@ -475,6 +503,7 @@ export function FamilyTable({
                   <p className="font-medium">{r.name}</p>
                   <p className="text-xs text-neutral-500 tabular-nums">{r.members.length} {r.members.length === 1 ? "guest" : "guests"}</p>
                   {tags(r)}
+                  {replyTag(r)}
                 </td>
                 <td className="text-neutral-600">{contact(r)}</td>
                 <td>{chips(r)}</td>

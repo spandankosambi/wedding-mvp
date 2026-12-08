@@ -4,6 +4,7 @@ import { events, families, guests, eventInvites, rsvps } from "@/db/schema";
 import { attendeesFromCount } from "@/lib/guests/attendance";
 import { seesSide, type Access } from "@/lib/auth/access";
 import { eventForSide } from "@/lib/site/sides";
+import { trackReplies, type ReplyBy } from "@/lib/guests/reply-changes";
 
 /* A reply from a family's shared link whose phone or email matched a household
    already on the list is kept as its own household, flagged "Needs a look".
@@ -39,10 +40,16 @@ export async function keepSeparate(weddingId: string, pendingId: string, access:
  * link. Where both answered an event, the newer reply wins. Then the reply's
  * household is removed.
  */
-export async function mergePossibleMatch(weddingId: string, pendingId: string, access: Access): Promise<Result> {
+export async function mergePossibleMatch(weddingId: string, pendingId: string, access: Access, by: ReplyBy = null): Promise<Result> {
   const p = await pair(weddingId, pendingId, access);
   if (!p) return { ok: false, error: "not allowed" };
   const { pending, existing } = p;
+  // the answers that land on the existing household show there as updated
+  // (the reply's own entry goes, and its changes with it)
+  return trackReplies([existing.id], by, () => merge(weddingId, pending, existing));
+}
+
+async function merge(weddingId: string, pending: typeof families.$inferSelect, existing: typeof families.$inferSelect): Promise<Result> {
 
   // only events the existing household's side can be invited to
   const evs = await db.select({ id: events.id, side: events.side }).from(events).where(eq(events.weddingId, weddingId));

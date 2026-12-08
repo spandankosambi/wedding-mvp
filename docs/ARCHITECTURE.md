@@ -47,6 +47,7 @@ There's no separate API server. Two kinds of server entry point, both in `src/ap
    | `couple/danger/actions.ts` | resetting or deleting a wedding (confirmed by email) |
    | `couple/help-actions.ts`, `feedback-actions.ts` | help and feedback messages |
    | `committee/actions.ts` | households, guests, invites, replies, hotels & rooms |
+   | `_replies/actions.ts` | marking new and changed replies as seen (per person) |
    | `committee/import/actions.ts`, `committee/sheet-actions.ts` | guest-list import and spreadsheet round trip |
    | `rsvp/actions.ts`, `w/[slug]/rsvp/actions.ts` | a guest's RSVP (private link; open link) |
    | `start/actions.ts` | sign-up |
@@ -112,6 +113,24 @@ There's no separate API server. Two kinds of server entry point, both in `src/ap
   counts the last 24 hours. Past `EMAIL_DAILY_BUDGET − 50`, mail that can wait is queued; sign-in
   links may use the last 50. `/admin` shows the count and sends the queue.
 
+## The reply bell
+
+`src/lib/guests/reply-changes.ts`. Every path that changes a household's answers
+snapshots it before and after (`trackReplies`) and writes what differs to `reply_changes`:
+the household's private link (`submitRsvp`, `saveRsvpNote`), the shared link
+(`submitOpenRsvp`: a new household, so New), and the committee answering for it
+(`recordRsvpAction`, `bulkFamilyRsvpAction`, `guestRsvpAction`, merging a "Needs a look"
+reply), which name who did it. Changes by the same person within 30 minutes fold
+into one row; a change undone removes it. Recording never blocks the reply.
+
+`replyFeed` reads it for one person: only households on the sides whose guest list
+they may open (`replySides`), pinned to the wedding in the query. Read status is per
+person (`reply_seen`: "all", or one household); your own changes are never new to
+you. The bell sits in `PortalNav`; the guest list shows New / Updated tags with a
+"New & updated" filter. Nothing from before the bell existed is shown. Not
+recorded: answers trimmed because the committee removed a guest, or because an
+event changed sides.
+
 ## Rishta Corner (pilot)
 
 Singles at a wedding meet other singles at the same wedding. Admin switches it on per wedding; it's open between two dates (by default 10 days before the wedding to 3 after).
@@ -138,6 +157,7 @@ Postgres via Drizzle (`src/db/schema.ts`). Main tables:
 | `email_log`, `outbox` | invitations sent per household; every email sent, recorded or queued (counts against the daily budget) |
 | `rate_limits` | shared rate-limit counters, so every server sees the same counts |
 | `tour_progress` | which page tours each person has finished or skipped |
+| `reply_changes`, `reply_seen` | the reply bell: what each household changed (one row per household and celebration, quick changes folded, undone ones removed), and when each person last looked |
 | `plan_tasks`, `plan_meetings` | Plan: to-dos and meeting notes. `side` null = Both families, else one family's private space |
 | `account_actions` | email-confirmed resets and deletions |
 | `machine_text` | saved Azure translations, so each line is translated once |

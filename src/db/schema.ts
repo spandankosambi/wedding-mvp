@@ -371,6 +371,38 @@ export const tourProgress = pgTable("tour_progress", {
   at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
 }, (t) => [primaryKey({ columns: [t.userId, t.tour] })]);
 
+/** One household's answer for one celebration, as it stood: who was coming. */
+export type ReplySnap = { status: "attending" | "declined"; count: number; names: string[] };
+
+/** What changed in a household's replies, for the bell and the New / Updated
+    tags on the guest list. One row per household and celebration (event null:
+    its note); quick changes by the same person are folded into one row, and
+    a change undone again removes the row. Nothing is copied from before this
+    existed, so the bell starts empty. */
+export const replyChanges = pgTable("reply_changes", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  weddingId: uuid("wedding_id").notNull().references(() => weddings.id, { onDelete: "cascade" }),
+  familyId: uuid("family_id").notNull().references(() => families.id, { onDelete: "cascade" }),
+  eventId: uuid("event_id").references(() => events.id, { onDelete: "cascade" }),
+  /** "new": the household's first reply; "update": a change to one */
+  kind: text("kind").$type<"new" | "update">().notNull(),
+  before: jsonb("before").$type<ReplySnap | { note: string } | null>(),
+  after: jsonb("after").$type<ReplySnap | { note: string } | null>(),
+  /** who made it: null = the household itself, on its own link */
+  byUserId: uuid("by_user_id").references(() => users.id, { onDelete: "set null" }),
+  byName: text("by_name"),
+  at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [index("reply_changes_wedding_at").on(t.weddingId, t.at), index("reply_changes_family").on(t.familyId)]);
+
+/** Per person: when they last looked at the changes, for the whole wedding
+    (scope "all") or one household (scope = its id). */
+export const replySeen = pgTable("reply_seen", {
+  userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  weddingId: uuid("wedding_id").notNull().references(() => weddings.id, { onDelete: "cascade" }),
+  scope: text("scope").notNull(),
+  at: timestamp("at", { withTimezone: true }).defaultNow().notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.weddingId, t.scope] })]);
+
 /* ── Rishta Corner: host-vouched introductions between singles at one
    wedding. Everything about a profile is deleted when the wedding's window
    closes; only consent records and reports are kept (180 days). ───────── */

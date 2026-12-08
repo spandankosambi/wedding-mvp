@@ -9,6 +9,7 @@ import { sideNamesOf } from "@/lib/site/side-names";
 import { hashToken, isExpired } from "@/lib/auth/tokens";
 import { rateLimit } from "@/lib/auth/ratelimit";
 import { attendeesFromCount } from "@/lib/guests/household";
+import { trackReplies } from "@/lib/guests/reply-changes";
 
 export async function getFamilyByToken(token: string) {
   const [family] = await db.select().from(families)
@@ -84,6 +85,8 @@ export async function submitRsvp(input: unknown, clientKey = "local"):
     }
   }
 
+  // the household's own answer: shown to the couple and committee as new or updated
+  await trackReplies([fam.family.id], null, async () => {
   for (const r of responses) {
     const guestIds = r.status === "declined" ? [] : r.guestIds ? [...new Set(r.guestIds)] : attendeesFromCount(r.headcount!, memberIds);
     const headcount = r.status === "declined" ? 0 : r.guestIds ? guestIds!.length : r.headcount!;
@@ -95,6 +98,7 @@ export async function submitRsvp(input: unknown, clientKey = "local"):
         set: { status: r.status, headcount, guestIds, ...(r.note !== undefined ? { note: r.note || null } : {}), respondedAt: new Date() },
       });
   }
+  });
   return { ok: true };
 }
 
@@ -107,7 +111,8 @@ export async function saveRsvpNote(token: unknown, note: unknown, clientKey = "l
   if (!fam) return { ok: false, error: "invalid token" };
   if (!fam.events.some((e) => e.rsvp)) return { ok: false, error: "answer first" };
   // a new note counts as their latest word, so it rises to the top of the couple's notes
-  await db.update(rsvps).set({ note: note.trim() || null, respondedAt: new Date() }).where(eq(rsvps.familyId, fam.family.id));
+  await trackReplies([fam.family.id], null, () =>
+    db.update(rsvps).set({ note: note.trim() || null, respondedAt: new Date() }).where(eq(rsvps.familyId, fam.family.id)));
   return { ok: true };
 }
 

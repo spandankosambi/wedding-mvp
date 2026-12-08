@@ -4,6 +4,7 @@ import { allows, seesSide, type Access } from "@/lib/auth/access";
 import { BrandLogo, BrandSymbol } from "@/components/BrandLogo";
 import { BRAND } from "@/lib/core/brand";
 import { DEFAULT_SIDE_NAMES, type SideNames } from "@/lib/site/side-names";
+import { ReplyBell } from "@/app/_replies/ReplyBell";
 
 type Section = "dashboard" | "bride" | "groom" | "people" | "plan";
 type Page = "overview" | "site" | "guests" | "print";
@@ -64,6 +65,8 @@ export function PortalNav({ names: _names, sideNames = DEFAULT_SIDE_NAMES, curre
         {access.manage && (
           <Link href={`/couple/people${q()}`} className="portal-nav-people" aria-current={current === "people" ? "page" : undefined}>People</Link>
         )}
+        {/* new and changed replies, for anyone who can open a guest list */}
+        {weddingId && <ReplyBell weddingId={weddingId} admin={admin} sideNames={sideNames} />}
         <form action={async () => { "use server"; await signOut({ redirectTo: "/signin" }); }} className="portal-nav-form">
           <button type="submit" className="portal-nav-out">Sign out</button>
         </form>

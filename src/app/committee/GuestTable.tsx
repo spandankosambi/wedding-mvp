@@ -13,6 +13,7 @@ import type { Side } from "@/lib/site/sides";
 import type { Row } from "./FamilyTable";
 import { safeCall } from "@/lib/core/safe-call";
 import { DetailCell, StayCells } from "./GuestCells";
+import { ReplyTag, type ReplyTagInfo } from "./ReplyTag";
 
 const SIDE_BADGE: Record<Row["side"], string> = {
   bride: "bg-rose-50 text-rose-700 border-rose-200",
@@ -37,8 +38,11 @@ export function GuestTable({
   hotels = [],
   family,
   readOnly = false,
+  replyTags = {},
 }: {
   readOnly?: boolean;
+  /** households with a reply this person hasn't seen yet: New or Updated */
+  replyTags?: Record<string, ReplyTagInfo>;
   weddingId: string;
   family: "bride" | "groom";
   events: { id: string; name: string; side: Side }[];
@@ -198,6 +202,7 @@ export function GuestTable({
                   <td>
                     <p>{f.name}</p>
                     <span className={`mt-1 inline-block rounded border px-1.5 py-0.5 text-xs font-medium ${SIDE_BADGE[f.side]}`}>{f.side}</span>
+                    {replyTags[f.id] && <ReplyTag weddingId={weddingId} familyId={f.id} info={replyTags[f.id]} compact />}
                   </td>
                   <td>
                     <div className="flex flex-wrap gap-1.5">

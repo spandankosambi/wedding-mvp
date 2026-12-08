@@ -16,6 +16,7 @@ Business rules live in `src/lib`, not here.
 | `/couple/plan`, `/committee/plan` | `couple/plan/`, `committee/plan/` | Plan: tasks and meeting notes (one screen, `PlanScreen`, at both addresses) |
 | — | `couple/_print/` | the Print cards screen's pieces (form, controls, preview, printing press) |
 | — | `couple/PortalFrame`, `PortalNav`, `JumpNav` | the frame, top bar and section menu every couple page shares |
+| — | `_replies/` | the reply bell in the top bar (`ReplyBell`, `BellPanel`) and marking replies as seen; the guest list's New / Updated tags are `committee/ReplyTag` |
 | `/committee` | `committee/` | the guest list (Families, Guests, Hotels & rooms); `import/`, `export/` |
 | `/w/[slug]` | `w/[slug]/` | the wedding website and its `sections/`; `rsvp/` for the shared-link RSVP |
 | `/rsvp/[token]` | `rsvp/[token]/` | a household's private RSVP; `calendar/` returns an .ics file |

@@ -22,6 +22,8 @@ import { FamilyTable } from "./FamilyTable";
 import { StayView } from "./StayView";
 import { NotesView } from "./NotesView";
 import { guestNotes } from "@/lib/guests/notes";
+import { replyFeed, type ReplyItem } from "@/lib/guests/reply-changes";
+import type { ReplyTagInfo } from "./ReplyTag";
 import { GuestTable } from "./GuestTable";
 import { FloatingSave } from "@/components/FloatingSave";
 import { saveStaysAction } from "./actions";
@@ -65,6 +67,11 @@ export default async function CommitteePage({
   };
   const famIds = fams.map((f) => f.id);
   const notes = await guestNotes(weddingId, family);
+  // households that replied or changed a reply since this person last looked (for them only)
+  const replyTags: Record<string, ReplyTagInfo> = Object.fromEntries(
+    (await replyFeed(weddingId, staff.userId, [family]).catch(() => ({ items: [] as ReplyItem[] }))).items
+      .filter((i) => i.unread).map((i) => [i.familyId, { tag: i.tag, lines: i.lines, by: i.by }]),
+  );
   // shared-link replies that may be a household already on this side's list
   const matchIds = [...new Set(fams.map((f) => f.possibleMatchFamilyId).filter((id): id is string => !!id))];
   const matchNames = new Map(matchIds.length
@@ -174,6 +181,7 @@ export default async function CommitteePage({
           events={evs.map((e) => ({ id: e.id, name: e.name, side: e.side }))}
           rows={rows}
           readOnly={readOnly}
+          replyTags={replyTags}
         />
       ) : view === "notes" ? (
         <NotesView notes={notes} familiesHref={link({ view: "families" })} />
@@ -195,6 +203,7 @@ export default async function CommitteePage({
           columns={wedding.guestColumns ?? []}
           hotels={hotels}
           readOnly={readOnly}
+          replyTags={replyTags}
         />
       )}
       </SideNamesProvider>

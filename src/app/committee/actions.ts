@@ -10,7 +10,8 @@ import * as household from "@/lib/guests/household";
 import { syncHousehold } from "@/lib/guests/primary";
 import { eventForSide } from "@/lib/site/sides";
 import { sendStayDetails } from "@/lib/guests/stay";
-import { guestListScope } from "@/lib/auth/authz";
+import { guestListScope, requireRole } from "@/lib/auth/authz";
+import { familiesOfGuests, replyByUser, trackReplies } from "@/lib/guests/reply-changes";
 import { mergePossibleMatch, keepSeparate } from "@/lib/guests/possible-match";
 
 /* Admin may act on any wedding (passes it explicitly); everyone else is pinned
@@ -155,7 +156,7 @@ export async function resolvePossibleMatchAction(input: unknown): Promise<{ ok: 
   const s = await scope(parsed.data.weddingId);
   if (!s) return { ok: false, error: "forbidden" };
   const res = parsed.data.merge
-    ? await mergePossibleMatch(s.weddingId, parsed.data.familyId, s.access)
+    ? await mergePossibleMatch(s.weddingId, parsed.data.familyId, s.access, await actor())
     : await keepSeparate(s.weddingId, parsed.data.familyId, s.access);
   if (!res.ok) return res;
   done();
@@ -167,7 +168,7 @@ export async function recordRsvpAction(input: { weddingId: string } & Record<str
   if (!weddingParsed.success) return { ok: false, error: "invalid input" };
   const weddingId = await scopedWeddingId(weddingParsed.data, { familyIds: [input.familyId] });
   if (!weddingId) return { ok: false, error: "forbidden" };
-  const res = await household.recordRsvpForFamily(weddingId, input);
+  const res = await trackReplies([String(input.familyId)], await actor(), () => household.recordRsvpForFamily(weddingId, input));
   revalidatePath("/committee");
   revalidatePath("/couple");
   return res;
@@ -186,11 +187,14 @@ async function scopedFrom(input: unknown) {
   });
 }
 const done = () => { revalidatePath("/committee"); revalidatePath("/couple"); };
+/** who is answering for a household: named in the others' reply bell */
+const actor = async () => replyByUser((await requireRole(["committee", "couple", "admin"])).userId);
 
 export async function bulkFamilyRsvpAction(input: unknown) {
   const weddingId = await scopedFrom(input);
   if (!weddingId) return { ok: false as const, error: "forbidden" };
-  const r = await household.bulkFamilyRsvp(weddingId, input);
+  const ids = (input as { familyIds?: unknown }).familyIds;
+  const r = await trackReplies(Array.isArray(ids) ? ids.map(String) : [], await actor(), () => household.bulkFamilyRsvp(weddingId, input));
   done();
   return r;
 }
@@ -198,7 +202,9 @@ export async function bulkFamilyRsvpAction(input: unknown) {
 export async function guestRsvpAction(input: unknown) {
   const weddingId = await scopedFrom(input);
   if (!weddingId) return { ok: false as const, error: "forbidden" };
-  const r = await household.setGuestRsvp(weddingId, input);
+  const gIds = (input as { guestIds?: unknown }).guestIds;
+  const r = await trackReplies(await familiesOfGuests(weddingId, Array.isArray(gIds) ? gIds.map(String) : []), await actor(),
+    () => household.setGuestRsvp(weddingId, input));
   done();
   return r;
 }
